@@ -39,3 +39,18 @@ export function touch(p: Player, gameId: string, now: string, patch?: Partial<{ 
   const coins = patch?.coins !== undefined ? Math.max(0, p.coins + patch.coins) : p.coins;
   return { ...p, coins, games: { ...p.games, [gameId]: { ...g, plays: g.plays + 1, last: now, unlocked } } };
 }
+
+// Per-action writes for games that earn and spend during play. touch() adds a play and clamps at zero, so a
+// purchase through it would look like a discount; these count no play, and spend refuses a short balance.
+export function spend(p: Player, amount: number): Player | null {
+  return Number.isInteger(amount) && amount >= 0 && amount <= p.coins ? { ...p, coins: p.coins - amount } : null;
+}
+
+export function credit(p: Player, amount: number): Player {
+  return { ...p, coins: p.coins + Math.max(0, Math.round(amount)) };
+}
+
+export function unlock(p: Player, gameId: string, ids: string[], now: string): Player {
+  const g = p.games[gameId] ?? { plays: 0, last: now, unlocked: [] };
+  return { ...p, games: { ...p.games, [gameId]: { ...g, unlocked: [...new Set([...g.unlocked, ...ids])] } } };
+}

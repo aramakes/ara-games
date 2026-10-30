@@ -13,6 +13,7 @@ const prompt = readFileSync('prompts/hub-copy.txt', 'utf8');
 // Facts the model cannot know: what you actually do in each game.
 const NOTES: Record<string, string> = {
   ara_world: 'a town game: walk a map, visit shops and a home, dress characters up, grow things, feed pets, open the post box',
+  ara_driving: 'a 3D free-roam driving game: take delivery, passenger and time trial jobs around a town, earn points, buy fuel at petrol stations, unlock cars, and paint and customise your car and driver',
 };
 
 function taglineErrors(card: GameCard): string[] {

@@ -59,3 +59,26 @@ export async function recordPlay(gameId: string, patch?: Partial<{ coins: number
   await putPlayer(p);
   return p;
 }
+
+/** A game's own save, beside the shared player, in the same store. Validate it after reading. */
+export async function getGameSave<T>(key: string): Promise<T | null> {
+  const db = await dbp;
+  if (!db) return (memory.get(key) as T) ?? null;
+  return new Promise((resolve) => {
+    const req = db.transaction(STORE).objectStore(STORE).get(key);
+    req.onsuccess = () => resolve((req.result as T) ?? null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+export async function putGameSave(key: string, value: unknown): Promise<void> {
+  memory.set(key, value);
+  const db = await dbp;
+  if (!db) return;
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(structuredClone(value), key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}

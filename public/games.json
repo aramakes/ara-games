@@ -7,5 +7,14 @@
     "icon": "world.svg",
     "status": "live",
     "accent": "#ff8fb8"
+  },
+  {
+    "id": "ara_driving",
+    "name": "ARA Driving",
+    "tagline": "Take jobs, buy fuel and style your own car.",
+    "url": "https://aramakes.github.io/ara-driving/",
+    "icon": "ara-driving.svg",
+    "status": "soon",
+    "accent": "#3d6fd1"
   }
 ]

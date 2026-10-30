@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyPlayer, playerErrors, touch } from './profile.ts';
+import { credit, spend, unlock } from './profile.ts';
 
 describe('shared player profile', () => {
   it('starts empty and valid', () => {
@@ -27,5 +28,22 @@ describe('shared player profile', () => {
     expect(playerErrors({ v: 1, name: 'x', coins: -2, games: {} }).join()).toMatch(/coins/);
     expect(playerErrors({ v: 1, name: 'x', coins: 0, games: { 'Bad Key': { plays: 1, last: 'nope', unlocked: [] } } }).join()).toMatch(/snake_case|last/);
     expect(playerErrors({ v: 1, name: 'x', coins: 0, games: { g: { plays: 1, last: '2026-10-30', unlocked: ['a', 'a'] } } }).join()).toMatch(/unique/);
+  });
+});
+
+describe('per-action writes', () => {
+  it('spend refuses a short balance and counts no play', () => {
+    const p = { ...emptyPlayer(), coins: 10 };
+    expect(spend(p, 11)).toBeNull();
+    expect(spend(p, 10)?.coins).toBe(0);
+    expect(spend(p, -1)).toBeNull();
+  });
+  it('credit adds whole coins, and unlock keeps plays', () => {
+    expect(credit(emptyPlayer(), 12).coins).toBe(12);
+    const p = touch(emptyPlayer(), 'g', '2026-01-01T00:00:00Z');
+    const u = unlock(p, 'g', ['a', 'a'], '2026-01-02T00:00:00Z');
+    expect(u.games.g.unlocked).toEqual(['a']);
+    expect(u.games.g.plays).toBe(1);
+    expect(playerErrors(u)).toEqual([]);
   });
 });
