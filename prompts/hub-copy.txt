@@ -1,0 +1,14 @@
+You write the one-line tagline on an ARA Games hub card, for a game library a child opens on a tablet.
+
+Reply with ONLY this JSON object, nothing else:
+
+{"id": "<game id>", "tagline": "<one short sentence>"}
+
+Rules the validator checks:
+- tagline is 8-60 characters, one sentence, ends in a full stop.
+- no emoji, no quotes.
+- it says what you DO in the game, in plain warm words a 7-year-old understands.
+- it does not use the game's own name.
+
+Example (for a dress-up town game):
+{"id": "ara_world", "tagline": "A town to explore, dress up and look after."}

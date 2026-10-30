@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="icon.svg" />
+    <title>ARA Games</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; background: #fff3f8; color: #4a2a3a;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      header { display: flex; align-items: center; gap: 14px; padding: 18px 22px 6px; }
+      header img { width: 44px; height: 44px; }
+      h1 { font-size: 26px; margin: 0; }
+      #player { margin-left: auto; font-size: 14px; opacity: 0.85; }
+      #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 16px; padding: 16px 22px 32px; max-width: 1100px; }
+      a.card { display: block; text-decoration: none; color: inherit; background: #fff;
+        border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(160, 60, 100, 0.12);
+        border-top: 6px solid var(--accent, #ff8fb8); }
+      a.card:hover { transform: translateY(-2px); }
+      .card img { width: 56px; height: 56px; margin-bottom: 8px; }
+      .card h2 { margin: 0 0 4px; font-size: 19px; }
+      .card p { margin: 0 0 10px; font-size: 14px; opacity: 0.8; }
+      .card .meta { font-size: 12px; opacity: 0.65; }
+      a.card.soon { opacity: 0.55; }
+      a.card.soon:hover { transform: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="icon.svg" alt="" />
+      <h1>ARA Games</h1>
+      <span id="player"></span>
+    </header>
+    <main id="grid"></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

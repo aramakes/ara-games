@@ -1,0 +1,11 @@
+[
+  {
+    "id": "ara_world",
+    "name": "ARA World",
+    "tagline": "Walk around a town, dress up and feed pets.",
+    "url": "https://aramakes.github.io/ara-world/",
+    "icon": "world.svg",
+    "status": "live",
+    "accent": "#ff8fb8"
+  }
+]
