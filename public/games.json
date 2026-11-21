@@ -9,6 +9,24 @@
     "accent": "#ff8fb8"
   },
   {
+    "id": "particle_sandbox",
+    "name": "Particle Sandbox",
+    "tagline": "Paint sand, water, fire, and walls to play.",
+    "url": "https://aramakes.github.io/particle-sandbox/",
+    "icon": "particle-sandbox.svg",
+    "status": "live",
+    "accent": "#5ef2ff"
+  },
+  {
+    "id": "case_studio",
+    "name": "Case Studio",
+    "tagline": "Make a colourful phone cover to show off.",
+    "url": "https://claude.ai/artifact/2yCsozooDFvh8Rsfhv2wma",
+    "icon": "case-studio.svg",
+    "status": "live",
+    "accent": "#c77dff"
+  },
+  {
     "id": "ara_driving",
     "name": "ARA Driving",
     "tagline": "Take jobs, buy fuel and style your own car.",
@@ -16,5 +34,14 @@
     "icon": "ara-driving.svg",
     "status": "soon",
     "accent": "#3d6fd1"
+  },
+  {
+    "id": "cat_crates",
+    "name": "Cat Crates",
+    "tagline": "Tagline waiting for the local model.",
+    "url": "https://aramakes.github.io/cat-crates/",
+    "icon": "cat-crates.svg",
+    "status": "soon",
+    "accent": "#ffb454"
   }
 ]

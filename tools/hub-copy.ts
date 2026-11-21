@@ -13,7 +13,10 @@ const prompt = readFileSync('prompts/hub-copy.txt', 'utf8');
 // Facts the model cannot know: what you actually do in each game.
 const NOTES: Record<string, string> = {
   ara_world: 'a town game: walk a map, visit shops and a home, dress characters up, grow things, feed pets, open the post box',
+  particle_sandbox: 'a falling-sand sandbox: paint sand, water, fire, lava, acid and plants onto a grid, draw walls and buildings, blow things with wind, blow stuff up with C4, pause and step the simulation, clear and start over',
   ara_driving: 'a 3D free-roam driving game: take delivery, passenger and time trial jobs around a town, earn points, buy fuel at petrol stations, unlock cars, and paint and customise your car and driver',
+  case_studio: 'a phone case designer: spray paint, brush, pen and glitter in many colours, blend and smudge, dry paint with a hair dryer, drag and spin stickers onto a case, save and name your designs, show them off',
+  cat_crates: 'you are a cat: roam around doing quests, you hate the things cats hate and love the things cats love, and when you find crates and open them you spin a wheel to win a prize',
 };
 
 function taglineErrors(card: GameCard): string[] {
