@@ -2,3 +2,5 @@ node_modules
 dist
 .qwen-runs
 .env.llm
+notebook
+studio
