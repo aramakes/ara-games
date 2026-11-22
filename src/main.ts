@@ -9,10 +9,8 @@ const playerLine = document.getElementById('player')!;
 const games = (await fetch('games.json', { cache: 'no-cache' }).then((r) => r.json())) as GameCard[];
 const player = await getPlayer();
 
-playerLine.textContent = [
-  player.name || 'no name yet',
-  player.coins ? `${player.coins} coins` : '',
-].filter(Boolean).join(' · ');
+// Coins only, once there are some: no game asks for a name, and a children's site shouldn't (owner's choice, 22 Nov).
+playerLine.textContent = player.coins ? `🪙 ${player.coins} coins` : '';
 
 // Public site: a game opens only once Ara's video about it is out. At home (npm run dev) every live game opens, and the
 // ones still waiting for a video say so.
