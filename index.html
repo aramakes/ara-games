@@ -17,15 +17,21 @@
         background: radial-gradient(900px 600px at 15% 0%, #4b2a8f88 0%, transparent 60%),
           radial-gradient(800px 600px at 90% 100%, #2b2f7a88 0%, transparent 60%), var(--deep); background-attachment: fixed; }
       body::before { content: ''; position: fixed; inset: 0; background: url(neon-bg.svg) center / cover no-repeat; opacity: .55; pointer-events: none; z-index: 0; }
-      header, a.hero, main, .studio-title { position: relative; z-index: 1; }
+      header, #layout { position: relative; z-index: 1; }
       header { display: flex; align-items: center; gap: 14px; padding: 20px 22px 6px; max-width: 1100px; }
       header img { width: 48px; height: 48px; filter: drop-shadow(0 0 10px #b98cff); }
       h1 { font-size: 34px; margin: 0; font-weight: 700; text-shadow: 0 0 14px #d9b8ff, 0 0 40px #8d5cff; }
       h1 span { color: var(--lav); }
       #player { margin-left: auto; font-size: 15px; color: var(--muted); }
-      .studio-title { font-size: 18px; margin: 8px 22px 0; color: var(--muted); }
-      #grid, #studio { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-        gap: 18px; padding: 18px 22px 36px; max-width: 1100px; }
+      #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; padding: 18px 22px 36px; }
+      #layout { max-width: 1100px; }
+      /* On this PC (npm run dev) the studio sits in its own column on the right; narrower screens stack it underneath. */
+      #layout.with-studio { display: grid; grid-template-columns: minmax(0, 1fr) 400px; max-width: 1560px; }
+      #studio-col { padding: 14px 22px 36px 0; display: flex; flex-direction: column; gap: 14px;
+        position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; }
+      #studio-col .studio-title { font-size: 18px; margin: 0; color: var(--muted); }
+      @media (max-width: 960px) { #layout.with-studio { grid-template-columns: minmax(0, 1fr); }
+        #studio-col { position: static; max-height: none; padding: 0 22px 36px; } }
       a.card { display: block; text-decoration: none; color: inherit; background: var(--panel); border-radius: 18px; padding: 16px;
         border: 2px solid color-mix(in srgb, var(--accent, #c9a7ff) 70%, white);
         box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #c9a7ff) 55%, transparent), 0 0 40px #7b3fe444;
@@ -46,7 +52,11 @@
       .card .watch:hover, .card .watch:focus-visible { background: #ffffff1f; }
       .studio-group { background: var(--panel); border-radius: 18px; padding: 14px 16px; border: 2px solid #c9a7ff66;
         box-shadow: 0 0 14px #7b3fe444; }
-      .studio-group .head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+      .studio-group .head { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+      .studio-group .head::-webkit-details-marker { display: none; }
+      .studio-group .head::after { content: '▸'; margin-left: auto; color: var(--lav); transition: transform .15s; }
+      .studio-group[open] .head { margin-bottom: 8px; }
+      .studio-group[open] .head::after { transform: rotate(90deg); }
       .studio-group .head img { width: 44px; height: 44px; border-radius: 10px; }
       .studio-group h2 { margin: 0; font-size: 19px; }
       .studio-group .head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
@@ -54,7 +64,8 @@
       .studio-group a:hover { background: #ffffff12; }
       .studio-group a b { display: block; font-size: 15px; color: var(--lav); }
       .studio-group a span { font-size: 12.5px; color: var(--muted); }
-      a.hero { display: flex; align-items: center; gap: 18px; margin: 14px 22px 0; max-width: 1056px; padding: 0 22px 0 6px;
+      .studio-group h3 { margin: 10px 10px 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+      a.hero { display: flex; align-items: center; gap: 18px; margin: 14px 22px 0; padding: 0 22px 0 6px;
         border-radius: 20px; background: var(--panel); color: inherit; text-decoration: none; overflow: hidden;
         border: 2px solid var(--glow); box-shadow: 0 0 18px #c9a7ff88, 0 0 60px #7b3fe455; transition: transform .15s; }
       a.hero:hover, a.hero:focus-visible { transform: translateY(-2px); }
@@ -75,12 +86,17 @@
       <h1>ARA <span>Games</span></h1>
       <span id="player"></span>
     </header>
+    <div id="layout">
+    <div id="games">
     <a class="hero" href="https://www.youtube.com/@ARA_Makes" target="_blank" rel="noopener">
       <img src="presenter.webp" alt="" />
       <i class="play" aria-hidden="true"></i>
       <div class="words"><b>Watch ARA Makes on YouTube</b><span>See how Ara's notebook ideas became these games</span></div>
     </a>
     <main id="grid"></main>
+    </div>
+    <aside id="studio-col" hidden></aside>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

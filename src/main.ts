@@ -66,38 +66,82 @@ type StudioGroup = { name: string; icon?: string; accent?: string; note?: string
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
 }
+type StudioVideo = { kind: 'video' | 'short'; name: string; path: string; mb: number; made: string };
+
+// Which boxes are open is remembered in this browser only (a convenience: everything works without it).
+const OPEN_KEY = 'ara-hub-studio-open';
+const readOpen = (): string[] => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '["Finished videos"]'); } catch { return []; } };
+const saveOpen = (names: string[]) => { try { localStorage.setItem(OPEN_KEY, JSON.stringify(names)); } catch { /* fine */ } };
+
+function studioBox(g: StudioGroup, openNames: string[]): HTMLDetailsElement {
+  const box = document.createElement('details');
+  box.className = 'studio-group';
+  box.open = openNames.includes(g.name);
+  box.addEventListener('toggle', () => {
+    const now = new Set(readOpen());
+    if (box.open) now.add(g.name); else now.delete(g.name);
+    saveOpen([...now]);
+  });
+  const head = document.createElement('summary');
+  head.className = 'head';
+  if (g.icon) { const img = document.createElement('img'); img.src = g.icon; img.alt = ''; head.appendChild(img); }
+  const title = document.createElement('div');
+  title.innerHTML = '<h2></h2><p></p>';
+  title.querySelector('h2')!.textContent = g.name;
+  title.querySelector('p')!.textContent = g.note ?? '';
+  head.appendChild(title);
+  box.appendChild(head);
+  for (const l of g.links) box.appendChild(studioLink(l));
+  return box;
+}
+
+function studioLink(l: StudioLink): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.href = l.path;
+  a.innerHTML = '<b></b><span></span>';
+  a.querySelector('b')!.textContent = l.label;
+  a.querySelector('span')!.textContent = l.note ?? '';
+  return a;
+}
+
+// "particle-sandbox-lava.mp4" → "Particle sandbox lava"
+const videoLabel = (name: string) => {
+  const t = name.replace(/\.mp4$/i, '').replace(/[-_]+/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 if (import.meta.env.DEV) {
   let groups: StudioGroup[] = [];
+  let videos: StudioVideo[] = [];
   try { groups = (await fetch('studio/episodes.json').then((r) => r.json())).groups ?? []; } catch { /* no studio on this PC */ }
-  if (groups.length) {
+  try { videos = await fetch('__studio/videos', { cache: 'no-store' }).then((r) => r.json()); } catch { /* no videos yet */ }
+  if (groups.length || videos.length) {
+    const col = document.getElementById('studio-col')!;
     const h = document.createElement('h2');
     h.className = 'studio-title';
     h.textContent = 'Studio · only on this PC';
-    const list = document.createElement('main');
-    list.id = 'studio';
-    for (const g of groups) {
-      const box = document.createElement('section');
-      box.className = 'studio-group';
-      box.style.setProperty('--accent', g.accent ?? '#8b4fd8');
-      const head = document.createElement('div');
-      head.className = 'head';
-      if (g.icon) { const img = document.createElement('img'); img.src = g.icon; img.alt = ''; head.appendChild(img); }
-      const title = document.createElement('div');
-      title.innerHTML = '<h2></h2><p></p>';
-      title.querySelector('h2')!.textContent = g.name;
-      title.querySelector('p')!.textContent = g.note ?? '';
-      head.appendChild(title);
-      box.appendChild(head);
-      for (const l of g.links) {
-        const a = document.createElement('a');
-        a.href = l.path;
-        a.innerHTML = '<b></b><span></span>';
-        a.querySelector('b')!.textContent = l.label;
-        a.querySelector('span')!.textContent = l.note ?? '';
-        box.appendChild(a);
+    col.appendChild(h);
+    const openNames = readOpen();
+    if (videos.length) {
+      // The finished videos and Shorts, straight from studio/recordings/final (and its shorts folder).
+      const shorts = videos.filter((v) => v.kind === 'short');
+      const box = studioBox({ name: 'Finished videos', icon: 'icon.svg',
+        note: `${videos.length - shorts.length} video${videos.length - shorts.length === 1 ? '' : 's'} and ${shorts.length} Short${shorts.length === 1 ? '' : 's'}, ready to upload`, links: [] }, openNames);
+      for (const [kind, label] of [['video', 'Videos'], ['short', 'Shorts']] as const) {
+        const list = videos.filter((v) => v.kind === kind);
+        if (!list.length) continue;
+        const sub = document.createElement('h3');
+        sub.textContent = label;
+        box.appendChild(sub);
+        for (const v of list) {
+          const made = new Date(v.made).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+          box.appendChild(studioLink({ label: videoLabel(v.name), path: v.path, note: `${v.mb} MB · made ${made}` }));
+        }
       }
-      list.appendChild(box);
+      col.appendChild(box);
     }
-    grid.after(h, list);
+    for (const g of groups) col.appendChild(studioBox(g, openNames));
+    col.hidden = false;
+    document.getElementById('layout')!.classList.add('with-studio');
   }
 }
