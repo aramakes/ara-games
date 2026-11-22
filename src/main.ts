@@ -1,5 +1,5 @@
 // The hub: one card per registry entry, plus the shared player's coins/plays on top.
-import type { GameCard } from '../schemas/game.ts';
+import { isPlayable, type GameCard } from '../schemas/game.ts';
 import { getPlayer } from '../kit/profile.ts';
 
 const grid = document.getElementById('grid')!;
@@ -13,18 +13,38 @@ playerLine.textContent = [
   player.coins ? `${player.coins} coins` : '',
 ].filter(Boolean).join(' · ');
 
+// Public site: a game opens only once Ara's video about it is out. At home (npm run dev) every live game opens, and the
+// ones still waiting for a video say so.
+const home = import.meta.env.DEV;
 for (const g of games) {
+  const open = isPlayable(g, home);
   const a = document.createElement('a');
-  a.className = `card ${g.status === 'soon' ? 'soon' : ''}`;
+  a.className = `card ${open ? '' : 'soon'}`;
   a.style.setProperty('--accent', g.accent);
-  if (g.status === 'live') a.href = g.url;
-  else a.href = '#';
+  a.href = open ? g.url : '#';
   const play = player.games[g.id];
+  const meta = !open
+    ? 'coming soon'
+    : home && !g.video
+      ? 'no video yet: hidden on the public site'
+      : play ? `played ${play.plays} time${play.plays === 1 ? '' : 's'}` : 'new';
   a.innerHTML = `<img src="${g.icon}" alt="" />
     <h2>${g.name}</h2>
     <p>${g.tagline}</p>
-    <span class="meta">${g.status === 'soon' ? 'coming soon' : play ? `played ${play.plays} time${play.plays === 1 ? '' : 's'}` : 'new'}</span>`;
+    <span class="meta">${meta}</span>`;
   grid.appendChild(a);
+  if (g.video && open) {
+    // A span, not a link: a link can't sit inside the card's own link.
+    const v = document.createElement('span');
+    v.className = 'watch';
+    v.setAttribute('role', 'link');
+    v.tabIndex = 0;
+    v.textContent = '▶ Watch the video';
+    const watch = (e: Event) => { e.preventDefault(); e.stopPropagation(); window.open(g.video, '_blank', 'noopener'); };
+    v.addEventListener('click', watch);
+    v.addEventListener('keydown', (e) => { if (e.key === 'Enter') watch(e); });
+    a.querySelector('.meta')!.after(v);
+  }
 }
 
 // The studio: recording screens for the ARA Makes videos. It only exists under `npm run dev` on this PC: the build

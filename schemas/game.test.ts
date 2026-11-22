@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import reg from '../public/games.json';
-import { gameCardErrors, type GameCard } from './game.ts';
+import { gameCardErrors, isPlayable, type GameCard } from './game.ts';
 
 const ok: GameCard = {
   id: 'ara_world',
@@ -35,5 +35,25 @@ describe('game cards', () => {
 
   it('catches a duplicated id', () => {
     expect(gameCardErrors(ok, [ok, { ...ok }]).join()).toMatch(/used twice/);
+  });
+
+  it('takes a YouTube link for her video, and nothing else', () => {
+    expect(gameCardErrors({ ...ok, video: 'https://www.youtube.com/watch?v=abc_DEF-123' }, [ok])).toEqual([]);
+    expect(gameCardErrors({ ...ok, video: 'https://youtu.be/abc_DEF-123' }, [ok])).toEqual([]);
+    expect(gameCardErrors({ ...ok, video: 'https://example.com/v' }, [ok]).join()).toMatch(/video/);
+    expect(gameCardErrors({ ...ok, video: 'https://www.youtube.com/watch?v=x', status: 'soon' }, [ok]).join()).toMatch(/video/);
+  });
+});
+
+describe('who can play', () => {
+  const vid = { ...ok, video: 'https://youtu.be/abc' };
+  it('on the public site, only a live game with her video out', () => {
+    expect(isPlayable(vid, false)).toBe(true);
+    expect(isPlayable(ok, false)).toBe(false);
+    expect(isPlayable({ ...vid, status: 'soon' }, false)).toBe(false);
+  });
+  it('at home (npm run dev), every live game', () => {
+    expect(isPlayable(ok, true)).toBe(true);
+    expect(isPlayable({ ...ok, status: 'soon' }, true)).toBe(false);
   });
 });
