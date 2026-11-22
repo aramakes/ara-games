@@ -5,7 +5,8 @@ import { getPlayer } from '../kit/profile.ts';
 const grid = document.getElementById('grid')!;
 const playerLine = document.getElementById('player')!;
 
-const games = (await fetch('games.json').then((r) => r.json())) as GameCard[];
+// no-cache: always ask the server if the list changed (GitHub Pages lets browsers reuse it for 10 minutes otherwise).
+const games = (await fetch('games.json', { cache: 'no-cache' }).then((r) => r.json())) as GameCard[];
 const player = await getPlayer();
 
 playerLine.textContent = [
