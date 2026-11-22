@@ -61,6 +61,11 @@ for (const g of games) {
 // them never reach the public site. studio/episodes.json lists the pages, grouped by game.
 type StudioLink = { label: string; path: string; note?: string };
 type StudioGroup = { name: string; icon?: string; accent?: string; note?: string; links: StudioLink[] };
+// A service worker left on this address by another app run locally (ARA World is an offline app) would keep
+// serving its own saved page here; the hub never installs one, so on this PC any it finds is removed.
+if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
+}
 if (import.meta.env.DEV) {
   let groups: StudioGroup[] = [];
   try { groups = (await fetch('studio/episodes.json').then((r) => r.json())).groups ?? []; } catch { /* no studio on this PC */ }
