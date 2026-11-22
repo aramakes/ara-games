@@ -3,6 +3,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { CALLBACK, youtube } from './tools/youtube.ts';
 
 // ARA World is an offline app (vite-plugin-pwa): run locally on the same address (localhost:5173), it leaves a service
 // worker behind that keeps serving ARA World's saved page here, so the hub only loads on a hard reload (Shift+R). Under
@@ -54,8 +55,46 @@ const studioVideos = (): Plugin => ({
   },
 });
 
+// YouTube numbers for the studio column: /__studio/yt (the numbers), /connect (Google sign-in), /callback (back from
+// it). Answers this PC only, even though `vite --host` puts the dev server on the home network. See tools/youtube.ts.
+const studioYouTube = (): Plugin => ({
+  name: 'studio-youtube',
+  apply: 'serve',
+  configureServer(server) {
+    const yt = youtube(server.config.root);
+    const redirect = () => {
+      const a = server.httpServer?.address();
+      return `http://localhost:${a && typeof a === 'object' ? a.port : 5173}${CALLBACK}`;
+    };
+    server.middlewares.use('/__studio/yt', (req, res) => {
+      const ip = req.socket.remoteAddress ?? '';
+      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) { res.statusCode = 403; res.end('this PC only'); return; }
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const send = (status: number, body: string, type = 'text/plain; charset=utf-8') => {
+        res.statusCode = status; res.setHeader('Content-Type', type); res.setHeader('Cache-Control', 'no-store'); res.end(body);
+      };
+      if (url.pathname === '/connect') {
+        const to = yt.connectUrl(redirect());
+        if (!to) return send(400, 'Set up studio/.youtube.json first (see studio/YOUTUBE.md).');
+        res.statusCode = 302; res.setHeader('Location', to); res.end(); return;
+      }
+      if (url.pathname === '/callback') {
+        if (url.searchParams.get('error')) return send(400, `Google said: ${url.searchParams.get('error')}`);
+        void yt.finish(redirect(), url.searchParams.get('code') ?? '', url.searchParams.get('state') ?? '').then((err) => {
+          if (err) send(400, `Could not connect: ${err}`);
+          else { res.statusCode = 302; res.setHeader('Location', '/'); res.end(); }
+        });
+        return;
+      }
+      void yt.stats(url.searchParams.has('fresh'))
+        .then((s) => send(200, JSON.stringify(s), 'application/json'))
+        .catch((e) => send(500, String(e)));
+    });
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [clearOldServiceWorker(), studioVideos()],
+  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube()],
   test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts'] },
 });

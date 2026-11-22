@@ -1,6 +1,7 @@
 // The hub: one card per registry entry, plus the shared player's coins/plays on top.
 import { isPlayable, type GameCard } from '../schemas/game.ts';
 import { getPlayer } from '../kit/profile.ts';
+import { clock, type YtStats } from '../schemas/youtube.ts';
 
 const grid = document.getElementById('grid')!;
 const playerLine = document.getElementById('player')!;
@@ -110,18 +111,116 @@ const videoLabel = (name: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
+const plural = (n: number, word: string) => `${n.toLocaleString('en-GB')} ${word}${n === 1 ? '' : 's'}`;
+
+// How much of the video people watched: one line, 0% to 100% of the video along, viewers still watching up the side
+// (1.0 = everyone who started; above it means some watched that part again). Hover a point for its number.
+function retentionCurve(points: number[], seconds: number): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 360, H = 46, top = Math.max(1.2, ...points);
+  const x = (i: number) => (i / Math.max(1, points.length - 1)) * W;
+  const y = (w: number) => H - 2 - (w / top) * (H - 4);
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('class', 'yt-curve');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('role', 'img');
+  const end = Math.round((points.at(-1) ?? 0) * 100);
+  svg.setAttribute('aria-label', `Retention: ${Math.round(points[0] * 100)}% at the start, ${end}% at the end`);
+  const base = document.createElementNS(NS, 'line');
+  Object.entries({ x1: 0, x2: W, y1: y(1), y2: y(1), class: 'yt-full' }).forEach(([k, v]) => base.setAttribute(k, String(v)));
+  svg.appendChild(base);
+  const line = document.createElementNS(NS, 'polyline');
+  line.setAttribute('points', points.map((w, i) => `${x(i).toFixed(1)},${y(w).toFixed(1)}`).join(' '));
+  line.setAttribute('class', 'yt-line');
+  svg.appendChild(line);
+  const step = W / Math.max(1, points.length);
+  points.forEach((w, i) => {
+    const hit = document.createElementNS(NS, 'rect');
+    Object.entries({ x: x(i) - step / 2, y: 0, width: step, height: H, class: 'yt-hit' }).forEach(([k, v]) => hit.setAttribute(k, String(v)));
+    const t = document.createElementNS(NS, 'title');
+    t.textContent = `At ${clock((i / Math.max(1, points.length - 1)) * seconds)}: ${Math.round(w * 100)}% still watching`;
+    hit.appendChild(t);
+    svg.appendChild(hit);
+  });
+  return svg;
+}
+
+// The channel's numbers from YouTube, via the dev server (tools/youtube.ts). Public counts come with the API key;
+// watch time, retention and where views came from need the owner's Google sign-in, and are 2-3 days behind.
+function youTubeBox(s: YtStats, openNames: string[]): HTMLDetailsElement {
+  const c = s.channel;
+  const note = c ? [c.subscribers !== undefined ? plural(c.subscribers, 'subscriber') : '', plural(c.views, 'view'), plural(c.videoCount, 'video')].filter(Boolean).join(' · ')
+    : s.configured ? 'Could not reach YouTube' : 'Not set up yet';
+  const box = studioBox({ name: 'YouTube', icon: 'icon.svg', note, links: [] }, openNames);
+  const para = (text: string, cls = 'yt-note') => { const p = document.createElement('p'); p.className = cls; p.textContent = text; box.appendChild(p); };
+  for (const p of s.problems) para(p, 'yt-note yt-problem');
+  if (s.configured && !s.connected) {
+    // Google only takes the sign-in back on localhost, so go there even if this page was opened another way.
+    box.appendChild(studioLink({ label: '🔑 Connect YouTube Analytics', path: `http://localhost:${location.port}/__studio/yt/connect`,
+      note: 'Sign in as the channel to add watch time, retention and where views come from. Asks again about once a week.' }));
+  }
+  if (s.videos.length) {
+    const sub = document.createElement('h3');
+    sub.textContent = 'Videos';
+    box.appendChild(sub);
+  }
+  for (const v of s.videos) {
+    const bits = [plural(v.views, 'view')];
+    if (v.likes !== undefined) bits.push(plural(v.likes, 'like'));
+    if (v.avgViewSeconds !== undefined) bits.push(`watched ${clock(v.avgViewSeconds)} of ${clock(v.seconds)}${v.avgViewPercent !== undefined ? ` (${Math.round(v.avgViewPercent)}%)` : ''}`);
+    if (v.minutesWatched !== undefined) bits.push(`${plural(Math.round(v.minutesWatched), 'minute')} in all`);
+    if (v.subsGained) bits.push(`+${plural(v.subsGained, 'subscriber')}`);
+    const a = studioLink({ label: v.title, path: `https://youtu.be/${v.id}`, note: bits.join(' · ') });
+    a.target = '_blank';
+    a.rel = 'noopener';
+    box.appendChild(a);
+    if (v.retention?.length) {
+      const pct = (w: number) => `${Math.round(w * 100)}%`;
+      para(`Still watching: ${pct(v.retention[0])} at the start, ${pct(v.retention[Math.floor(v.retention.length / 2)])} halfway, ${pct(v.retention.at(-1)!)} at the end`);
+      box.appendChild(retentionCurve(v.retention, v.seconds));
+    }
+  }
+  if (s.traffic?.length) {
+    const sub = document.createElement('h3');
+    sub.textContent = 'Where views came from';
+    box.appendChild(sub);
+    for (const t of s.traffic) para(`${t.source}: ${plural(t.views, 'view')}`);
+  }
+  const when = new Date(s.asOf).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const foot = document.createElement('p');
+  foot.className = 'yt-note';
+  foot.textContent = `Fetched at ${when}${s.connected ? '. Analytics run 2-3 days behind.' : '.'} `;
+  const again = document.createElement('a');
+  again.href = '#';
+  again.className = 'yt-refresh';
+  again.textContent = 'Refresh';
+  again.addEventListener('click', async (e) => {
+    e.preventDefault();
+    again.textContent = 'Fetching…';
+    try { box.replaceWith(youTubeBox(await fetch('__studio/yt?fresh', { cache: 'no-store' }).then((r) => r.json()), readOpen())); }
+    catch { again.textContent = 'Refresh (failed)'; }
+  });
+  foot.appendChild(again);
+  box.appendChild(foot);
+  return box;
+}
+
 if (import.meta.env.DEV) {
   let groups: StudioGroup[] = [];
   let videos: StudioVideo[] = [];
+  let yt: YtStats | undefined;
   try { groups = (await fetch('studio/episodes.json').then((r) => r.json())).groups ?? []; } catch { /* no studio on this PC */ }
   try { videos = await fetch('__studio/videos', { cache: 'no-store' }).then((r) => r.json()); } catch { /* no videos yet */ }
-  if (groups.length || videos.length) {
+  try { const r = await fetch('__studio/yt', { cache: 'no-store' }); if (r.ok) yt = await r.json(); } catch { /* not on this PC */ }
+  if (groups.length || videos.length || yt) {
     const col = document.getElementById('studio-col')!;
     const h = document.createElement('h2');
     h.className = 'studio-title';
     h.textContent = 'Studio · only on this PC';
     col.appendChild(h);
     const openNames = readOpen();
+    if (yt) col.appendChild(youTubeBox(yt, openNames));
     if (videos.length) {
       // The finished videos and Shorts, straight from studio/recordings/final (and its shorts folder).
       const shorts = videos.filter((v) => v.kind === 'short');
