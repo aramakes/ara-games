@@ -32,17 +32,27 @@ for (const g of games) {
     <p>${g.tagline}</p>
     <span class="meta">${meta}</span>`;
   grid.appendChild(a);
-  if (g.video && open) {
-    // A span, not a link: a link can't sit inside the card's own link.
-    const v = document.createElement('span');
-    v.className = 'watch';
-    v.setAttribute('role', 'link');
-    v.tabIndex = 0;
-    v.textContent = '▶ Watch the video';
-    const watch = (e: Event) => { e.preventDefault(); e.stopPropagation(); window.open(g.video, '_blank', 'noopener'); };
-    v.addEventListener('click', watch);
-    v.addEventListener('keydown', (e) => { if (e.key === 'Enter') watch(e); });
-    a.querySelector('.meta')!.after(v);
+  if (open) {
+    // Two clear buttons: Play (the card's own link: the whole card opens the game) and, once it's out, the video.
+    // Spans, not links: a link can't sit inside the card's own link.
+    const row = document.createElement('div');
+    row.className = 'actions';
+    const playBtn = document.createElement('span');
+    playBtn.className = 'btn play-game';
+    playBtn.textContent = '🎮 Play';
+    row.appendChild(playBtn);
+    if (g.video) {
+      const v = document.createElement('span');
+      v.className = 'btn watch';
+      v.setAttribute('role', 'link');
+      v.tabIndex = 0;
+      v.textContent = '▶ Watch the video';
+      const watch = (e: Event) => { e.preventDefault(); e.stopPropagation(); window.open(g.video, '_blank', 'noopener'); };
+      v.addEventListener('click', watch);
+      v.addEventListener('keydown', (e) => { if (e.key === 'Enter') watch(e); });
+      row.appendChild(v);
+    }
+    a.querySelector('.meta')!.after(row);
   }
 }
 

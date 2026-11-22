@@ -38,7 +38,12 @@
       .card .meta { font-size: 13px; color: var(--lav); }
       a.card.soon { opacity: .5; filter: saturate(.6); box-shadow: none; }
       a.card.soon:hover { transform: none; }
-      .card .watch { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--lav); text-shadow: 0 0 8px #9d6bff; cursor: pointer; }
+      .card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .card .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; cursor: pointer; }
+      .card .play-game { background: color-mix(in srgb, var(--accent, #c9a7ff) 85%, white); color: #120a26;
+        box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #c9a7ff) 70%, transparent); }
+      .card .watch { border: 2px solid var(--glow); color: var(--lav); background: #ffffff0d; }
+      .card .watch:hover, .card .watch:focus-visible { background: #ffffff1f; }
       .studio-group { background: var(--panel); border-radius: 18px; padding: 14px 16px; border: 2px solid #c9a7ff66;
         box-shadow: 0 0 14px #7b3fe444; }
       .studio-group .head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
