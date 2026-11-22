@@ -52,6 +52,14 @@ describe('who can play', () => {
     expect(isPlayable(ok, false)).toBe(false);
     expect(isPlayable({ ...vid, status: 'soon' }, false)).toBe(false);
   });
+  it('on the public site, a live game marked openEarly before its video', () => {
+    expect(isPlayable({ ...ok, openEarly: true }, false)).toBe(true);
+    expect(isPlayable({ ...ok, openEarly: true, status: 'soon' }, false)).toBe(false);
+  });
+  it('openEarly is true or left out', () => {
+    expect(gameCardErrors({ ...ok, openEarly: true }, [ok])).toEqual([]);
+    expect(gameCardErrors({ ...ok, openEarly: 'yes' as unknown as true }, [ok]).join()).toMatch(/openEarly/);
+  });
   it('at home (npm run dev), every live game', () => {
     expect(isPlayable(ok, true)).toBe(true);
     expect(isPlayable({ ...ok, status: 'soon' }, true)).toBe(false);

@@ -1,5 +1,15 @@
 [
   {
+    "id": "particle_sandbox",
+    "name": "Particle Sandbox",
+    "tagline": "Paint sand, water, fire, and walls to play.",
+    "url": "https://aramakes.github.io/particle-sandbox/",
+    "icon": "particle-sandbox.svg",
+    "status": "live",
+    "accent": "#5ef2ff",
+    "openEarly": true
+  },
+  {
     "id": "ara_world",
     "name": "ARA World",
     "tagline": "Walk around a town, dress up and feed pets.",
@@ -7,15 +17,6 @@
     "icon": "world.svg",
     "status": "live",
     "accent": "#ff8fb8"
-  },
-  {
-    "id": "particle_sandbox",
-    "name": "Particle Sandbox",
-    "tagline": "Paint sand, water, fire, and walls to play.",
-    "url": "https://aramakes.github.io/particle-sandbox/",
-    "icon": "particle-sandbox.svg",
-    "status": "live",
-    "accent": "#5ef2ff"
   },
   {
     "id": "case_studio",
