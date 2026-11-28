@@ -61,7 +61,9 @@ for (const g of games) {
 // drops this block, and the screens and their list live in studio/, which git ignores, so the notebook photos in
 // them never reach the public site. studio/episodes.json lists the pages, grouped by game.
 type StudioLink = { label: string; path: string; note?: string };
-type StudioGroup = { name: string; icon?: string; accent?: string; note?: string; links: StudioLink[] };
+// A game's links: the ones for the whole game first, then each episode (video) with its own links indented under it.
+type StudioEpisode = { name: string; note?: string; links: StudioLink[] };
+type StudioGroup = { name: string; icon?: string; accent?: string; note?: string; links: StudioLink[]; episodes?: StudioEpisode[] };
 // A service worker left on this address by another app run locally (ARA World is an offline app) would keep
 // serving its own saved page here; the hub never installs one, so on this PC any it finds is removed.
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {
@@ -93,6 +95,25 @@ function studioBox(g: StudioGroup, openNames: string[]): HTMLDetailsElement {
   head.appendChild(title);
   box.appendChild(head);
   for (const l of g.links) box.appendChild(studioLink(l));
+  for (const ep of g.episodes ?? []) {
+    const wrap = document.createElement('div');
+    wrap.className = 'episode';
+    const h = document.createElement('h3');
+    h.textContent = ep.name;
+    wrap.appendChild(h);
+    if (ep.note) {
+      const p = document.createElement('p');
+      p.className = 'episode-note';
+      p.textContent = ep.note;
+      wrap.appendChild(p);
+    }
+    for (const l of ep.links) {
+      const a = studioLink(l);
+      a.className = 'child';
+      wrap.appendChild(a);
+    }
+    box.appendChild(wrap);
+  }
   return box;
 }
 
