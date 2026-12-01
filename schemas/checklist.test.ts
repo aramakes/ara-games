@@ -93,6 +93,13 @@ describe('buildChecklist', () => {
     expect(state(complete, 'notebook')?.detail).toBe('2 pages');
   });
 
+  it('does not show a to-do note on an item that is done', () => {
+    expect(state(complete, 'group')).toEqual({ id: 'group', area: 'studio', label: 'In the studio list', state: 'done', detail: undefined });
+    expect(state(complete, 'side-by-side')?.detail).toBeUndefined();
+    expect(state(complete, 'broll')?.detail).toBe('4 clips');
+    expect(state({ ...complete, studio: { ...complete.studio!, group: false } }, 'group')?.detail).toBe('Not in studio/episodes.json');
+  });
+
   it('checks only the repo for a repo-only entry', () => {
     const c = buildChecklist({ ...complete, repoOnly: true });
     expect(new Set(c.items.map((i) => i.area))).toEqual(new Set(['repo']));

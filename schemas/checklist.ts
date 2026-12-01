@@ -103,19 +103,20 @@ function hubItems(f: GameFacts): CheckItem[] {
 
 function studioItems(f: GameFacts): CheckItem[] {
   const s = f.studio;
-  const missing = s === null ? 'No studio folder' : undefined;
-  const item = (id: string, label: string, ok: boolean, detail?: string): CheckItem =>
-    ({ id, area: 'studio', label, ...yes(ok, missing ?? detail) });
+  // `done` is shown when the item is done (a count), `todo` when it isn't; with no studio folder every item says so.
+  const item = (id: string, label: string, ok: boolean, text: { done?: string; todo?: string } = {}): CheckItem =>
+    ({ id, area: 'studio', label, ...yes(ok, s === null ? 'No studio folder' : ok ? text.done : text.todo) });
   return [
-    item('group', 'In the studio list', !!s?.group, 'Not in studio/episodes.json'),
-    item('notebook', 'Her notebook pages', (s?.notebookPages ?? 0) > 0, s?.notebookPages ? plural(s.notebookPages, 'page') : 'None in its img folder'),
-    item('side-by-side', 'Notebook vs game side-by-side', !!s?.sideBySide, 'No compare image yet'),
+    item('group', 'In the studio list', !!s?.group, { todo: 'Not in studio/episodes.json' }),
+    item('notebook', 'Her notebook pages', (s?.notebookPages ?? 0) > 0,
+      { done: plural(s?.notebookPages ?? 0, 'page'), todo: 'None in its img folder' }),
+    item('side-by-side', 'Notebook vs game side-by-side', !!s?.sideBySide, { todo: 'No compare image yet' }),
     item('episode', 'Notebook vs Game episode', !!s?.notebookVsGame),
     item('how', 'How I made it episode', !!s?.howIMadeIt),
     item('upload', 'Upload text', !!s?.uploadText),
     item('timeline', 'Timeline recording', !!s?.timeline),
-    item('broll', 'B-roll clips', (s?.broll ?? 0) > 0, s?.broll ? plural(s.broll, 'clip') : undefined),
-    item('final', 'Finished video', (s?.finalVideos ?? 0) > 0, s?.finalVideos ? plural(s.finalVideos, 'video') : undefined),
+    item('broll', 'B-roll clips', (s?.broll ?? 0) > 0, { done: plural(s?.broll ?? 0, 'clip') }),
+    item('final', 'Finished video', (s?.finalVideos ?? 0) > 0, { done: plural(s?.finalVideos ?? 0, 'video') }),
   ];
 }
 
