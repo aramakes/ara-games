@@ -44,5 +44,14 @@
     "icon": "cat-crates.svg",
     "status": "soon",
     "accent": "#ffb454"
+  },
+  {
+    "id": "nail_paint_diy",
+    "name": "Nail Paint DIY Game",
+    "tagline": "Paint claws, paws and nails with colours and stickers.",
+    "url": "https://aramakes.github.io/nail-paint-diy-game/",
+    "icon": "nail-paint-diy-game.svg",
+    "status": "soon",
+    "accent": "#e85d9a"
   }
 ]
