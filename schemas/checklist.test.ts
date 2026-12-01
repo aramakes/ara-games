@@ -14,7 +14,7 @@ const complete: GameFacts = {
   repo: { found: true, unpushed: [], dirty: 0, tests: 3, readme: true },
   site: { url: 'https://aramakes.github.io/particle-sandbox/', status: 200 },
   hub: { status: 'live', video: true },
-  studio: { group: true, notebookPages: 2, sideBySide: true, notebookVsGame: true, howIMadeIt: true, uploadText: true, timeline: true, broll: 4, finalVideos: 1 },
+  studio: { group: true, notebookPages: 2, sideBySide: true, notebookVsGame: true, episodeLines: 13, howIMadeIt: true, uploadText: true, timeline: true, broll: 4, finalVideos: 1 },
 };
 
 const state = (f: GameFacts, id: string) => buildChecklist(f).items.find((i) => i.id === id);
@@ -98,6 +98,14 @@ describe('buildChecklist', () => {
     expect(state(complete, 'side-by-side')?.detail).toBeUndefined();
     expect(state(complete, 'broll')?.detail).toBe('4 clips');
     expect(state({ ...complete, studio: { ...complete.studio!, group: false } }, 'group')?.detail).toBe('Not in studio/episodes.json');
+  });
+
+  it('counts an episode only when it has lines, not just links to its screens', () => {
+    expect(state(complete, 'episode')).toMatchObject({ state: 'done', detail: '13 lines' });
+    const empty = { ...complete, studio: { ...complete.studio!, episodeLines: 0 } };
+    expect(state(empty, 'episode')).toMatchObject({ state: 'todo', detail: 'Screens linked, but episode.js has no lines yet' });
+    const unlinked = { ...complete, studio: { ...complete.studio!, notebookVsGame: false } };
+    expect(state(unlinked, 'episode')).toMatchObject({ state: 'todo', detail: 'No episode screens in studio/episodes.json' });
   });
 
   it('checks only the repo for a repo-only entry', () => {

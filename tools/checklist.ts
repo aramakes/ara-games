@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { runInNewContext } from 'node:vm';
 import { buildChecklist, checklistConfigErrors, type ChecklistConfig, type ChecklistGame, type ChecklistResult, type GameFacts } from '../schemas/checklist.ts';
 import type { GameCard } from '../schemas/game.ts';
 
@@ -36,6 +37,18 @@ function countFiles(dir: string, match: RegExp, depth = 6): number {
 }
 
 const listDir = (dir: string) => { try { return readdirSync(dir); } catch { return []; } };
+
+/** How many lines (items) a studio episode.js has. It only sets window.EPISODE, so it runs in an empty sandbox. */
+export function episodeLines(file: string): number {
+  try {
+    const sandbox: { window: { EPISODE?: { items?: unknown } } } = { window: {} };
+    runInNewContext(readFileSync(file, 'utf8'), sandbox, { timeout: 1000 });
+    const items = sandbox.window.EPISODE?.items;
+    return Array.isArray(items) ? items.length : 0;
+  } catch {
+    return 0; // missing or not readable: no lines
+  }
+}
 
 async function repoFacts(dir: string): Promise<GameFacts['repo']> {
   if (!existsSync(join(dir, '.git'))) return { found: false, unpushed: [], dirty: 0, tests: 0, readme: false };
@@ -83,6 +96,7 @@ function studioFacts(root: string, slug: string | undefined, group: Group | unde
     notebookPages: listDir(join(root, 'studio', slug, 'img')).filter((n) => /^(page\d+|nb-[^.]+)\.(jpe?g|png)$/i.test(n)).length,
     sideBySide: countFiles(join(root, 'studio', slug), /^compare[^.]*\.png$/i, 2) > 0,
     notebookVsGame: episode('Notebook vs Game'),
+    episodeLines: episodeLines(join(root, 'studio', slug, 'episode.js')),
     howIMadeIt: episode('How I made it'),
     uploadText: links.some((l) => /upload text/i.test(l.label)),
     timeline: existsSync(join(rec, `timeline-${slug}.mp4`)),

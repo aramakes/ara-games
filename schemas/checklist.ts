@@ -34,7 +34,8 @@ export type GameFacts = {
     group: boolean;
     notebookPages: number;
     sideBySide: boolean;
-    notebookVsGame: boolean;
+    notebookVsGame: boolean; // the studio list links its Notebook vs Game screens
+    episodeLines: number; // lines in <game>/episode.js (0 when it has none, or there is no file)
     howIMadeIt: boolean;
     uploadText: boolean;
     timeline: boolean;
@@ -111,7 +112,12 @@ function studioItems(f: GameFacts): CheckItem[] {
     item('notebook', 'Her notebook pages', (s?.notebookPages ?? 0) > 0,
       { done: plural(s?.notebookPages ?? 0, 'page'), todo: 'None in its img folder' }),
     item('side-by-side', 'Notebook vs game side-by-side', !!s?.sideBySide, { todo: 'No compare image yet' }),
-    item('episode', 'Notebook vs Game episode', !!s?.notebookVsGame),
+    // done only when the screens are linked AND episode.js has her lines: links alone are just an empty episode
+    item('episode', 'Notebook vs Game episode', !!s?.notebookVsGame && (s?.episodeLines ?? 0) > 0, {
+      done: plural(s?.episodeLines ?? 0, 'line'),
+      todo: !s?.notebookVsGame ? 'No episode screens in studio/episodes.json'
+        : 'Screens linked, but episode.js has no lines yet',
+    }),
     item('how', 'How I made it episode', !!s?.howIMadeIt),
     item('upload', 'Upload text', !!s?.uploadText),
     item('timeline', 'Timeline recording', !!s?.timeline),
