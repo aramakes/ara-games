@@ -3,4 +3,5 @@ dist
 .qwen-runs
 .env.llm
 notebook
-studio
+# the private studio folder at the top only (its own repo, ara-tools); src/studio is the hub's studio column code
+/studio/

@@ -3,7 +3,10 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
 import { CALLBACK, youtube } from './tools/youtube.ts';
+
+const THIS_PC = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
 // ARA World is an offline app (vite-plugin-pwa): run locally on the same address (localhost:5173), it leaves a service
 // worker behind that keeps serving ARA World's saved page here, so the hub only loads on a hard reload (Shift+R). Under
@@ -67,8 +70,7 @@ const studioYouTube = (): Plugin => ({
       return `http://localhost:${a && typeof a === 'object' ? a.port : 5173}${CALLBACK}`;
     };
     server.middlewares.use('/__studio/yt', (req, res) => {
-      const ip = req.socket.remoteAddress ?? '';
-      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) { res.statusCode = 403; res.end('this PC only'); return; }
+      if (!THIS_PC.includes(req.socket.remoteAddress ?? '')) { res.statusCode = 403; res.end('this PC only'); return; }
       const url = new URL(req.url ?? '/', 'http://localhost');
       const send = (status: number, body: string, type = 'text/plain; charset=utf-8') => {
         res.statusCode = status; res.setHeader('Content-Type', type); res.setHeader('Cache-Control', 'no-store'); res.end(body);
@@ -93,8 +95,27 @@ const studioYouTube = (): Plugin => ({
   },
 });
 
+// The studio checklist: what each game's repo, hub card and studio folder have and are missing (tools/checklist.ts).
+// It runs git and asks each site, so the answer is kept for a minute unless ?fresh asks again. This PC only: it lists
+// repo and branch names.
+const studioChecklist = (): Plugin => ({
+  name: 'studio-checklist',
+  apply: 'serve',
+  configureServer(server) {
+    let cached: { at: number; result: Promise<ChecklistResult> } | undefined;
+    server.middlewares.use('/__studio/checklist', (req, res) => {
+      if (!THIS_PC.includes(req.socket.remoteAddress ?? '')) { res.statusCode = 403; res.end('this PC only'); return; }
+      const fresh = new URL(req.url ?? '/', 'http://localhost').searchParams.has('fresh');
+      if (fresh || !cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), result: gatherChecklist(server.config.root) };
+      cached.result
+        .then((r) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(r)); })
+        .catch((e) => { cached = undefined; res.statusCode = 500; res.end(String(e)); });
+    });
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube()],
+  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist()],
   test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts'] },
 });
