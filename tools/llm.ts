@@ -4,7 +4,8 @@ import { Agent, setGlobalDispatcher } from 'undici';
 // The reasoning model can think for many minutes before the first byte; fetch's default 300 s header timeout
 // would abort those requests and throw the work away.
 setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0, connectTimeout: 30_000 }));
-export const BASE = (process.env.LLM_URL ?? 'http://100.66.95.17:1234/v1').replace(/\/$/, '');
+// LLM_URL points at the server (put it in .env.llm, which git ignores); the default is LM Studio on this computer.
+export const BASE = (process.env.LLM_URL ?? 'http://localhost:1234/v1').replace(/\/$/, '');
 export const MODEL = process.env.LLM_MODEL ?? 'qwen/qwen3.8-27b';
 export const VISION_MODEL = process.env.LLM_VISION_MODEL ?? 'qwen/qwen3.8-27b';
 
