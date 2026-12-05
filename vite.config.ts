@@ -117,5 +117,5 @@ const studioChecklist = (): Plugin => ({
 export default defineConfig({
   base: './',
   plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist()],
-  test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts'] },
+  test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts', 'tools/**/*.test.ts'] },
 });
