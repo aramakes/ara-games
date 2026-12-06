@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import reg from '../public/games.json';
 import { gameCardErrors, isPlayable, type GameCard } from './game.ts';
@@ -17,6 +19,18 @@ describe('game cards', () => {
     const cards = reg as GameCard[];
     expect(cards.length).toBeGreaterThan(0);
     for (const g of cards) expect(gameCardErrors(g, cards), g.id).toEqual([]);
+  });
+
+  // The schema only checks the icon's name; this checks the file is really there and is an image, so a card
+  // with a missing or typo'd icon fails npm run check instead of publishing a broken picture.
+  it('every card names an icon that is really in public/', () => {
+    for (const g of reg as GameCard[]) {
+      const file = fileURLToPath(new URL(`../public/${g.icon}`, import.meta.url));
+      expect(existsSync(file) && statSync(file).isFile(), `${g.id}: icon "${g.icon}" is not in public/`).toBe(true);
+      const data = readFileSync(file, 'utf8');
+      expect(data.trim().length, `${g.id}: icon "${g.icon}" is empty`).toBeGreaterThan(0);
+      if (g.icon.endsWith('.svg')) expect(data, `${g.id}: icon "${g.icon}" is not an SVG`).toMatch(/<svg[\s>]/i);
+    }
   });
 
   it('accepts a good card', () => {
