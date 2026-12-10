@@ -1,5 +1,6 @@
 // The hub: one card per registry entry, plus the shared player's coins/plays on top.
 import { isPlayable, type GameCard } from '../schemas/game.ts';
+import { bannerLinks, linksErrors, type HubLinks } from '../schemas/links.ts';
 import { getPlayer } from '../kit/profile.ts';
 
 const grid = document.getElementById('grid')!;
@@ -54,6 +55,42 @@ for (const g of games) {
     }
     a.querySelector('.meta')!.after(row);
   }
+}
+
+// The footer for parents reads public/links.json: "New game drops" and "Supporter pack". Both links start blank,
+// so the footer stays hidden until the owner fills them in; a missing or broken file hides it too, and only
+// http(s) links are ever shown. See schemas/links.ts.
+const parents = document.getElementById('parents')!;
+let links: HubLinks = {};
+try {
+  const res = await fetch('links.json', { cache: 'no-cache' });
+  if (res.ok) links = (await res.json()) as HubLinks;
+} catch { /* no links file: the footer stays hidden */ }
+for (const err of linksErrors(links)) console.warn(`ara-games links.json: ${err}`);
+const PARENT_LINKS: Record<'dropListUrl' | 'supporterUrl', [string, string]> = {
+  dropListUrl: ['New game drops', 'See which games are coming next'],
+  supporterUrl: ['Supporter pack', 'Ways for grown-ups to support ARA Makes'],
+};
+const shown = bannerLinks(links);
+if (shown.length) {
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = 'For parents';
+  parents.appendChild(tag);
+  for (const { field, url } of shown) {
+    const [label, hint] = PARENT_LINKS[field];
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    const b = document.createElement('b');
+    b.textContent = label;
+    const hintEl = document.createElement('span');
+    hintEl.textContent = hint;
+    a.append(b, hintEl);
+    parents.appendChild(a);
+  }
+  parents.hidden = false;
 }
 
 // The studio column (recording screens, checklist, channel numbers) is only for this PC: it loads under `npm run dev`,

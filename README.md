@@ -69,13 +69,20 @@ Add a card to [`public/games.json`](public/games.json) and its icon (SVG or PNG)
 [`schemas/game.ts`](schemas/game.ts) checks every card, and `npm run check` fails on a card that breaks a rule, so a bad
 card never gets published.
 
+## The footer for parents
+
+[`public/links.json`](public/links.json) holds two optional links for grown-ups: `dropListUrl` (new game drops) and
+`supporterUrl` (a supporter pack). Both start blank and the footer stays hidden until they are filled in — only `http(s)`
+links are ever shown, so a broken entry hides instead of linking nowhere. [`schemas/links.ts`](schemas/links.ts) checks
+the file, and `npm run check` tests it.
+
 ## What's where
 
 | Path | What it is |
 |---|---|
 | `index.html`, `src/main.ts` | The hub page and its cards |
-| `public/` | `games.json`, the icons and the background art |
-| `schemas/` | The rules: game cards, the shared player, YouTube numbers, the studio checklist (each with tests) |
+| `public/` | `games.json`, `links.json`, the icons and the background art |
+| `schemas/` | The rules: game cards, the shared player, the parent links, YouTube numbers, the studio checklist (each with tests) |
 | `kit/profile.ts` | The shared profile store the games copy |
 | `src/studio/`, `tools/` | The studio column, below |
 | `prompts/`, `tools/hub-copy.ts`, `tools/llm.ts` | An earlier way of writing taglines with a local model. That model is no longer available, so taglines are written by hand to the card rules |
