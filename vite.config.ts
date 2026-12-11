@@ -4,6 +4,16 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
+import {
+  STARTER_PRESETS,
+  deleteShot,
+  draftFlowPrompt,
+  listFlowModels,
+  readShots,
+  saveShot,
+  type FlowDraftRequest,
+  type FlowShot,
+} from './tools/flow.ts';
 import { CALLBACK, youtube } from './tools/youtube.ts';
 
 const THIS_PC = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
@@ -114,8 +124,89 @@ const studioChecklist = (): Plugin => ({
   },
 });
 
+const readJsonBody = (req: import('node:http').IncomingMessage, limit = 65_536): Promise<Record<string, unknown>> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > limit) {
+        reject(new Error('Request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8').trim();
+        resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+
+// Flow & Veo Studio companion: model listing, AI prompt drafting (Local Brain + Google), and local shot list.
+// This PC only, dev only: never included in `npm run build`.
+const studioFlow = (): Plugin => ({
+  name: 'studio-flow',
+  apply: 'serve',
+  configureServer(server) {
+    const root = server.config.root;
+    server.middlewares.use('/__studio/flow', (req, res) => {
+      if (!THIS_PC.includes(req.socket.remoteAddress ?? '')) { res.statusCode = 403; res.end('this PC only'); return; }
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const sendJson = (status: number, body: unknown) => {
+        res.statusCode = status;
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(JSON.stringify(body));
+      };
+
+      if (req.method === 'GET' && url.pathname === '/init') {
+        sendJson(200, {
+          models: listFlowModels(root),
+          presets: STARTER_PRESETS,
+          shots: readShots(root),
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/draft') {
+        void readJsonBody(req)
+          .then((body) => draftFlowPrompt(root, body as unknown as FlowDraftRequest))
+          .then((result) => sendJson(200, { ok: true, ...result }))
+          .catch((e) => sendJson(502, { ok: false, error: (e as Error).message }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/shots') {
+        void readJsonBody(req)
+          .then((body) => {
+            const shot = saveShot(root, body as Partial<FlowShot>);
+            sendJson(200, { ok: true, shot, shots: readShots(root) });
+          })
+          .catch((e) => sendJson(400, { ok: false, error: (e as Error).message }));
+        return;
+      }
+
+      if (req.method === 'DELETE' && url.pathname === '/shots') {
+        const id = url.searchParams.get('id') ?? '';
+        if (!id) { sendJson(400, { ok: false, error: 'Missing shot id' }); return; }
+        deleteShot(root, id);
+        sendJson(200, { ok: true, shots: readShots(root) });
+        return;
+      }
+
+      sendJson(404, { ok: false, error: 'Not found' });
+    });
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist()],
+  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist(), studioFlow()],
   test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts', 'tools/**/*.test.ts'] },
 });
