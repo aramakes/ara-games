@@ -333,7 +333,9 @@ export function flowBox(init: FlowInit, games: HubGame[], openNames = readOpen()
   const stageToggleRow = el('div', 'flow-actions');
   const toggleStageBtn = el('button', 'flow-btn', '📸 Capture from Game');
   toggleStageBtn.type = 'button';
-  stageToggleRow.appendChild(toggleStageBtn);
+  const autoCaptureBtn = el('button', 'flow-btn primary', '🤖 Auto-Capture');
+  autoCaptureBtn.type = 'button';
+  stageToggleRow.append(toggleStageBtn, autoCaptureBtn);
   box.appendChild(stageToggleRow);
 
   const stageWrap = el('div', 'flow-stage-wrap');
@@ -468,6 +470,39 @@ export function flowBox(init: FlowInit, games: HubGame[], openNames = readOpen()
     stageWrap.hidden = !stageWrap.hidden;
     toggleStageBtn.textContent = stageWrap.hidden ? '📸 Capture from Game' : 'Hide Game Stage';
     if (!stageWrap.hidden) syncStageFrame(false);
+  });
+
+  autoCaptureBtn.addEventListener('click', async () => {
+    autoCaptureBtn.disabled = true;
+    const prev = autoCaptureBtn.textContent ?? '🤖 Auto-Capture';
+    autoCaptureBtn.textContent = 'Auto-capturing…';
+    setStageStatus(`Launching headless browser for ${gameSel.value}…`);
+    stageNote.hidden = false;
+    stageWrap.hidden = false;
+    toggleStageBtn.textContent = 'Hide Game Stage';
+    syncStageFrame(false);
+    try {
+      const res = await fetch('__studio/flow/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameId: gameSel.value,
+          aspect: aspectSel.value,
+          durationSec: 5,
+          recordVideo: true,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; assets?: FlowAsset[]; error?: string };
+      if (!res.ok || !data.ok || !data.assets) throw new Error(data.error ?? `HTTP ${res.status}`);
+      assets = data.assets;
+      renderAssets();
+      setStageStatus('Auto-captured Start, End & 5s Clip.');
+    } catch (e) {
+      setStageStatus((e as Error).message, true);
+    } finally {
+      autoCaptureBtn.disabled = false;
+      autoCaptureBtn.textContent = prev;
+    }
   });
 
   reloadBtn.addEventListener('click', () => syncStageFrame(true));

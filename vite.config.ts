@@ -3,6 +3,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { autoCaptureGame, type AutoCaptureRequest } from './tools/capture.ts';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
 import {
   GAME_URLS,
@@ -252,6 +253,14 @@ const studioFlow = (): Plugin => ({
         if (!filename) { sendJson(400, { ok: false, error: 'Missing filename' }); return; }
         deleteAsset(root, filename);
         sendJson(200, { ok: true, assets: listAssets(root) });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/capture') {
+        void readJsonBody(req)
+          .then((body) => autoCaptureGame(root, body as unknown as AutoCaptureRequest))
+          .then((captured) => sendJson(200, { ok: true, captured, assets: listAssets(root) }))
+          .catch((e) => sendJson(502, { ok: false, error: (e as Error).message }));
         return;
       }
 
