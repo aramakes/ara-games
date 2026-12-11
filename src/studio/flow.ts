@@ -6,6 +6,18 @@ import { el, readOpen, studioBox, subhead } from './box.ts';
 export type FlowMode = 'frames' | 'ingredients' | 'text' | 'music';
 export type FlowAspect = '9:16' | '16:9';
 export type FlowShotStatus = 'draft' | 'in_flow' | 'exported';
+export type FlowAssetKind = 'start' | 'end' | 'still' | 'clip';
+
+export type FlowAsset = {
+  id: string;
+  gameId: string;
+  kind: FlowAssetKind;
+  filename: string;
+  url: string;
+  mimeType: string;
+  kb: number;
+  createdAt: string;
+};
 
 export type FlowModelOption = {
   id: string;
@@ -126,6 +138,66 @@ async function copyText(text: string, btn?: HTMLButtonElement): Promise<void> {
   } catch {
     /* clipboard may be blocked in non-HTTPS contexts */
   }
+}
+
+const CAPTURABLE_GAMES = new Set([
+  'particle_sandbox',
+  'ara_world',
+  'ara_driving',
+  'cat_crates',
+  'nail_paint_diy',
+  'armored_tactics',
+]);
+
+function findLargestCanvas(iframe: HTMLIFrameElement): HTMLCanvasElement | null {
+  const doc = iframe.contentDocument;
+  if (!doc) return null;
+  const canvases = Array.from(doc.querySelectorAll('canvas'));
+  if (!canvases.length) return null;
+  return canvases.sort((a, b) => (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight))[0] ?? null;
+}
+
+function isBlankPng(dataUrl: string): boolean {
+  return !dataUrl || dataUrl === 'data:,' || dataUrl.length < 200;
+}
+
+async function captureCanvasPng(iframe: HTMLIFrameElement): Promise<string> {
+  const canvas = findLargestCanvas(iframe);
+  if (!canvas) throw new Error('No <canvas> found inside the game yet — let it finish loading.');
+
+  await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  const direct = canvas.toDataURL('image/png');
+  if (!isBlankPng(direct)) return direct;
+
+  // Fallback for WebGL canvases with preserveDrawingBuffer: false
+  const stream = canvas.captureStream(30);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = stream;
+  await video.play();
+  await new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+  const offscreen = document.createElement('canvas');
+  offscreen.width = video.videoWidth || canvas.width || 720;
+  offscreen.height = video.videoHeight || canvas.height || 1280;
+  const ctx = offscreen.getContext('2d');
+  if (ctx) ctx.drawImage(video, 0, 0, offscreen.width, offscreen.height);
+  stream.getTracks().forEach((t) => t.stop());
+  video.srcObject = null;
+
+  const fallback = offscreen.toDataURL('image/png');
+  if (isBlankPng(fallback)) throw new Error('Captured frame was empty.');
+  return fallback;
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Failed to encode clip'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export function flowBox(init: FlowInit, games: HubGame[], openNames = readOpen()): HTMLDetailsElement {
@@ -257,6 +329,42 @@ export function flowBox(init: FlowInit, games: HubGame[], openNames = readOpen()
 
   box.appendChild(form);
 
+  // Game Capture Stage section
+  const stageToggleRow = el('div', 'flow-actions');
+  const toggleStageBtn = el('button', 'flow-btn', '📸 Capture from Game');
+  toggleStageBtn.type = 'button';
+  stageToggleRow.appendChild(toggleStageBtn);
+  box.appendChild(stageToggleRow);
+
+  const stageWrap = el('div', 'flow-stage-wrap');
+  stageWrap.hidden = true;
+
+  const stageFrameBox = el('div', 'flow-stage is-portrait');
+  const stageIframe = el('iframe', 'flow-iframe');
+  stageIframe.title = 'ARA Game Capture Stage';
+  stageFrameBox.appendChild(stageIframe);
+
+  const stageControls = el('div', 'flow-actions');
+  const grabStartBtn = el('button', 'flow-btn', '📸 Grab Start');
+  grabStartBtn.type = 'button';
+  const grabEndBtn = el('button', 'flow-btn', '📸 Grab End');
+  grabEndBtn.type = 'button';
+  const recordBtn = el('button', 'flow-btn primary', '⏺️ Record 7s');
+  recordBtn.type = 'button';
+  const reloadBtn = el('button', 'flow-btn', '↻ Reload');
+  reloadBtn.type = 'button';
+  stageControls.append(grabStartBtn, grabEndBtn, recordBtn, reloadBtn);
+
+  const stageNote = el('p', 'flow-status');
+  stageNote.hidden = true;
+
+  stageWrap.append(stageFrameBox, stageControls, stageNote);
+  box.appendChild(stageWrap);
+
+  const assetsHead = subhead('Captured frames & clips');
+  const assetsTray = el('div', 'flow-assets');
+  box.append(assetsHead, assetsTray);
+
   // Saved shots section
   const shotsHead = subhead('Saved shots');
   const shotsList = el('div', 'flow-shots');
@@ -267,6 +375,203 @@ export function flowBox(init: FlowInit, games: HubGame[], openNames = readOpen()
     statusLine.classList.toggle('error', isError);
     statusLine.hidden = !msg;
   };
+
+  const setStageStatus = (msg: string, isError = false) => {
+    stageNote.textContent = msg;
+    stageNote.classList.toggle('error', isError);
+    stageNote.hidden = !msg;
+  };
+
+  let assets: FlowAsset[] = [];
+
+  const renderAssets = () => {
+    assetsTray.replaceChildren();
+    if (!assets.length) {
+      assetsTray.appendChild(el('p', 'line', 'No captured frames or clips yet. Open Capture from Game to grab stills.'));
+      return;
+    }
+    for (const a of assets) {
+      const card = el('div', 'flow-asset');
+      if (a.mimeType.startsWith('video/')) {
+        const vid = el('video', 'flow-asset-media');
+        vid.src = a.url;
+        vid.controls = true;
+        vid.muted = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        card.appendChild(vid);
+      } else {
+        const img = el('img', 'flow-asset-media');
+        img.src = a.url;
+        img.alt = a.filename;
+        card.appendChild(img);
+      }
+      const meta = el('div', 'flow-asset-meta');
+      const badgeLabel = a.kind === 'start' ? 'START' : a.kind === 'end' ? 'END' : a.kind === 'clip' ? 'CLIP' : 'STILL';
+      meta.append(
+        el('span', `flow-pill kind-${a.kind}`, badgeLabel),
+        el('span', 'flow-pill', `${a.gameId} · ${a.kb} KB`),
+      );
+      const row = el('div', 'flow-shot-btns');
+      const dl = el('a', 'flow-mini', 'Download');
+      dl.href = a.url;
+      dl.download = a.filename;
+      const del = el('button', 'flow-mini danger', '×');
+      del.type = 'button';
+      del.title = 'Delete asset';
+      del.addEventListener('click', async () => {
+        const res = await fetch(`__studio/flow/assets?filename=${encodeURIComponent(a.filename)}`, { method: 'DELETE' });
+        const data = (await res.json()) as { ok?: boolean; assets?: FlowAsset[] };
+        if (data.ok && data.assets) { assets = data.assets; renderAssets(); }
+      });
+      row.append(dl, del);
+      card.append(meta, row);
+      assetsTray.appendChild(card);
+    }
+  };
+
+  const refreshAssets = async () => {
+    try {
+      const res = await fetch('__studio/flow/assets', { cache: 'no-store' });
+      const data = (await res.json()) as { ok?: boolean; assets?: FlowAsset[] };
+      if (data.ok && data.assets) { assets = data.assets; renderAssets(); }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const syncStageFrame = (forceReload = false) => {
+    stageFrameBox.classList.toggle('is-portrait', aspectSel.value === '9:16');
+    stageFrameBox.classList.toggle('is-landscape', aspectSel.value === '16:9');
+    if (stageWrap.hidden) return;
+    const gid = gameSel.value;
+    if (!CAPTURABLE_GAMES.has(gid)) {
+      stageIframe.removeAttribute('src');
+      setStageStatus(`"${gid}" is not hosted on GitHub Pages for capture yet.`, true);
+      return;
+    }
+    const target = `__studio/game/${encodeURIComponent(gid)}/`;
+    if (forceReload || stageIframe.dataset.gameId !== gid) {
+      stageIframe.dataset.gameId = gid;
+      stageIframe.src = target;
+      setStageStatus(`Loading ${gid}…`);
+    }
+  };
+
+  stageIframe.addEventListener('load', () => {
+    if (!stageWrap.hidden && stageIframe.dataset.gameId) {
+      setStageStatus(`Playing ${stageIframe.dataset.gameId} live — frame your shot, then grab Start/End or Record 7s.`);
+    }
+  });
+
+  toggleStageBtn.addEventListener('click', () => {
+    stageWrap.hidden = !stageWrap.hidden;
+    toggleStageBtn.textContent = stageWrap.hidden ? '📸 Capture from Game' : 'Hide Game Stage';
+    if (!stageWrap.hidden) syncStageFrame(false);
+  });
+
+  reloadBtn.addEventListener('click', () => syncStageFrame(true));
+  gameSel.addEventListener('change', () => syncStageFrame(false));
+  aspectSel.addEventListener('change', () => syncStageFrame(false));
+
+  const uploadGrab = async (kind: 'start' | 'end', btn: HTMLButtonElement) => {
+    btn.disabled = true;
+    const prev = btn.textContent ?? '';
+    btn.textContent = 'Grabbing…';
+    try {
+      const dataUrl = await captureCanvasPng(stageIframe);
+      const res = await fetch('__studio/flow/assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gameId: gameSel.value, kind, mimeType: 'image/png', base64: dataUrl }),
+      });
+      const data = (await res.json()) as { ok?: boolean; assets?: FlowAsset[]; error?: string };
+      if (!res.ok || !data.ok || !data.assets) throw new Error(data.error ?? `HTTP ${res.status}`);
+      assets = data.assets;
+      renderAssets();
+      setStageStatus(`Saved ${kind.toUpperCase()} frame to studio/flow-frames/.`);
+    } catch (e) {
+      setStageStatus((e as Error).message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
+  };
+
+  grabStartBtn.addEventListener('click', () => void uploadGrab('start', grabStartBtn));
+  grabEndBtn.addEventListener('click', () => void uploadGrab('end', grabEndBtn));
+
+  let activeRecorder: { stop: () => void } | null = null;
+  recordBtn.addEventListener('click', () => {
+    if (activeRecorder) {
+      activeRecorder.stop();
+      return;
+    }
+    const canvas = findLargestCanvas(stageIframe);
+    if (!canvas) {
+      setStageStatus('No <canvas> found inside the game yet — let it finish loading.', true);
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      setStageStatus('MediaRecorder is not supported in this browser.', true);
+      return;
+    }
+
+    const stream = canvas.captureStream(30);
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : 'video/webm';
+    const recorder = new MediaRecorder(stream, { mimeType });
+    const chunks: BlobPart[] = [];
+    let left = 7;
+    recordBtn.textContent = `⏹️ Stop (${left}s)`;
+    setStageStatus('Recording 7s gameplay clip…');
+
+    const tick = setInterval(() => {
+      left -= 1;
+      if (left > 0) recordBtn.textContent = `⏹️ Stop (${left}s)`;
+    }, 1000);
+
+    const stopAll = () => {
+      clearInterval(tick);
+      clearTimeout(autoStop);
+      if (recorder.state !== 'inactive') recorder.stop();
+      stream.getTracks().forEach((t) => t.stop());
+      activeRecorder = null;
+    };
+
+    const autoStop = setTimeout(stopAll, 7000);
+    activeRecorder = { stop: stopAll };
+
+    recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+    recorder.onstop = () => {
+      recordBtn.disabled = true;
+      recordBtn.textContent = 'Saving…';
+      void (async () => {
+        try {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const base64 = await blobToBase64(blob);
+          const res = await fetch('__studio/flow/assets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gameId: gameSel.value, kind: 'clip', mimeType: 'video/webm', base64 }),
+          });
+          const data = (await res.json()) as { ok?: boolean; assets?: FlowAsset[]; error?: string };
+          if (!res.ok || !data.ok || !data.assets) throw new Error(data.error ?? `HTTP ${res.status}`);
+          assets = data.assets;
+          renderAssets();
+          setStageStatus('Saved 7s gameplay clip to studio/flow-frames/.');
+        } catch (e) {
+          setStageStatus((e as Error).message, true);
+        } finally {
+          recordBtn.disabled = false;
+          recordBtn.textContent = '⏺️ Record 7s';
+        }
+      })();
+    };
+
+    recorder.start(250);
+  });
 
   const loadPreset = () => {
     const gid = gameSel.value;
@@ -442,8 +747,9 @@ export function flowBox(init: FlowInit, games: HubGame[], openNames = readOpen()
     }
   });
 
-  // Load initial preset for the first game if fields are empty, then render shots
+  // Load initial preset for the first game if fields are empty, then render shots and captured assets
   loadPreset();
   renderShots();
+  void refreshAssets();
   return box;
 }

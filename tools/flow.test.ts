@@ -4,10 +4,15 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   composeFlowPrompt,
+  deleteAsset,
   deleteShot,
   draftFlowPrompt,
+  isSafeFilename,
+  listAssets,
   listFlowModels,
+  readAssetFile,
   readShots,
+  saveAsset,
   saveShot,
 } from './flow.ts';
 
@@ -206,5 +211,44 @@ describe('draftFlowPrompt', () => {
     expect(result.model).toBe('gemini-4-hydrogen');
     expect(result.draft.title).toBe('Meadow Glow');
     expect(result.prompt).toContain('16:9 widescreen trailer, 6-8s.');
+  });
+});
+
+describe('captured asset storage', () => {
+  it('saves, lists, reads, filters, and deletes PNG/WebM assets while blocking path traversal', () => {
+    const root = makeTempRoot();
+    const pngBase64 = 'data:image/png;base64,' + Buffer.from('fake-png-bytes').toString('base64');
+    const webmBase64 = Buffer.from('fake-webm-bytes').toString('base64');
+
+    const startAsset = saveAsset(root, {
+      gameId: 'particle_sandbox',
+      kind: 'start',
+      mimeType: 'image/png',
+      base64: pngBase64,
+    });
+    const clipAsset = saveAsset(root, {
+      gameId: 'ara_world',
+      kind: 'clip',
+      mimeType: 'video/webm',
+      base64: webmBase64,
+    });
+
+    expect(startAsset.filename).toMatch(/^particle_sandbox--start--.*\.png$/);
+    expect(clipAsset.filename).toMatch(/^ara_world--clip--.*\.webm$/);
+    expect(listAssets(root)).toHaveLength(2);
+    expect(listAssets(root, 'particle_sandbox')).toHaveLength(1);
+    expect(listAssets(root, 'ara_world')).toHaveLength(1);
+
+    const readBack = readAssetFile(root, startAsset.filename);
+    expect(readBack?.mimeType).toBe('image/png');
+    expect(readBack?.buffer.toString()).toBe('fake-png-bytes');
+
+    // Path traversal rejection
+    expect(isSafeFilename('../secret.png')).toBe(false);
+    expect(readAssetFile(root, '../secret.png')).toBeNull();
+    expect(deleteAsset(root, '../secret.png')).toBe(false);
+
+    expect(deleteAsset(root, startAsset.filename)).toBe(true);
+    expect(listAssets(root)).toHaveLength(1);
   });
 });

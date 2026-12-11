@@ -1,7 +1,7 @@
 // Dev-only Google Flow / Veo & Flow Music companion backend for the local Studio column.
 // Never imported by production builds (dist/). Stores shots in git-ignored studio/flow-shots.json.
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { clean, parseJson } from './llm.ts';
 
@@ -75,6 +75,28 @@ export type FlowDraftResult = {
 };
 
 export const GOOGLE_FLOW_URL = 'https://labs.google/fx/tools/flow';
+
+export const GAME_URLS: Record<string, string> = {
+  particle_sandbox: 'https://aramakes.github.io/particle-sandbox/',
+  ara_world: 'https://aramakes.github.io/ara-world/',
+  ara_driving: 'https://aramakes.github.io/ara-driving/',
+  cat_crates: 'https://aramakes.github.io/cat-crates/',
+  nail_paint_diy: 'https://aramakes.github.io/nail-paint-diy-game/',
+  armored_tactics: 'https://alprk1980.github.io/armored-tactics/',
+};
+
+export type FlowAssetKind = 'start' | 'end' | 'still' | 'clip';
+
+export type FlowAsset = {
+  id: string;
+  gameId: string;
+  kind: FlowAssetKind;
+  filename: string;
+  url: string;
+  mimeType: string;
+  kb: number;
+  createdAt: string;
+};
 
 const DEFAULT_BRAIN_MODEL = 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q8_K_XL';
 const DEFAULT_VERTEX_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
@@ -366,6 +388,101 @@ export function deleteShot(root: string, id: string): boolean {
   const next = shots.filter((s) => s.id !== id);
   if (next.length === shots.length) return false;
   writeShots(root, next);
+  return true;
+}
+
+function assetsDir(root: string): string {
+  return join(root, 'studio', 'flow-frames');
+}
+
+export function isSafeFilename(name: string): boolean {
+  return /^[a-zA-Z0-9._-]+$/.test(name) && !name.includes('..');
+}
+
+function normalizeAssetKind(v: unknown): FlowAssetKind {
+  return v === 'start' || v === 'end' || v === 'clip' ? v : 'still';
+}
+
+function mimeForFilename(filename: string): string {
+  return filename.toLowerCase().endsWith('.webm') ? 'video/webm' : 'image/png';
+}
+
+export function listAssets(root: string, gameId?: string): FlowAsset[] {
+  const dir = assetsDir(root);
+  if (!existsSync(dir)) return [];
+  const entries = readdirSync(dir);
+  const assets: FlowAsset[] = [];
+
+  for (const filename of entries) {
+    if (!isSafeFilename(filename)) continue;
+    const m = /^([a-z0-9_-]+)--(start|end|still|clip)--([0-9TZ-]+)\.(png|webm)$/i.exec(filename);
+    if (!m) continue;
+    const [, parsedGameId, parsedKind] = m;
+    if (gameId && parsedGameId !== gameId) continue;
+    const st = statSync(join(dir, filename));
+    assets.push({
+      id: filename,
+      gameId: parsedGameId,
+      kind: normalizeAssetKind(parsedKind),
+      filename,
+      url: `__studio/flow/assets/${encodeURIComponent(filename)}`,
+      mimeType: mimeForFilename(filename),
+      kb: Math.max(1, Math.round(st.size / 1024)),
+      createdAt: st.mtime.toISOString(),
+    });
+  }
+
+  return assets.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.filename.localeCompare(a.filename));
+}
+
+export function saveAsset(
+  root: string,
+  input: { gameId: string; kind: FlowAssetKind; mimeType: string; base64: string },
+): FlowAsset {
+  const dir = assetsDir(root);
+  mkdirSync(dir, { recursive: true });
+
+  const safeGameId = String(input.gameId || 'game')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '_') || 'game';
+  const kind = normalizeAssetKind(input.kind);
+  const isWebm = String(input.mimeType).toLowerCase().includes('webm');
+  const ext = isWebm ? 'webm' : 'png';
+  const mimeType = isWebm ? 'video/webm' : 'image/png';
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename = `${safeGameId}--${kind}--${stamp}.${ext}`;
+
+  const rawBase64 = String(input.base64 ?? '').replace(/^data:[^;]+;base64,/, '');
+  const buffer = Buffer.from(rawBase64, 'base64');
+  if (!buffer.length) throw new Error('Captured asset is empty.');
+
+  const filePath = join(dir, filename);
+  writeFileSync(filePath, buffer);
+  const st = statSync(filePath);
+  return {
+    id: filename,
+    gameId: safeGameId,
+    kind,
+    filename,
+    url: `__studio/flow/assets/${encodeURIComponent(filename)}`,
+    mimeType,
+    kb: Math.max(1, Math.round(st.size / 1024)),
+    createdAt: st.mtime.toISOString(),
+  };
+}
+
+export function readAssetFile(root: string, filename: string): { buffer: Buffer; mimeType: string } | null {
+  if (!isSafeFilename(filename)) return null;
+  const filePath = join(assetsDir(root), filename);
+  if (!existsSync(filePath)) return null;
+  return { buffer: readFileSync(filePath), mimeType: mimeForFilename(filename) };
+}
+
+export function deleteAsset(root: string, filename: string): boolean {
+  if (!isSafeFilename(filename)) return false;
+  const filePath = join(assetsDir(root), filename);
+  if (!existsSync(filePath)) return false;
+  unlinkSync(filePath);
   return true;
 }
 

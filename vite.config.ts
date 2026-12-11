@@ -5,12 +5,18 @@ import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
 import {
+  GAME_URLS,
   STARTER_PRESETS,
+  deleteAsset,
   deleteShot,
   draftFlowPrompt,
+  listAssets,
   listFlowModels,
+  readAssetFile,
   readShots,
+  saveAsset,
   saveShot,
+  type FlowAssetKind,
   type FlowDraftRequest,
   type FlowShot,
 } from './tools/flow.ts';
@@ -209,7 +215,80 @@ const studioFlow = (): Plugin => ({
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/assets') {
+        const gameId = url.searchParams.get('gameId') ?? undefined;
+        sendJson(200, { ok: true, assets: listAssets(root, gameId) });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname.startsWith('/assets/')) {
+        const filename = decodeURIComponent(url.pathname.slice('/assets/'.length));
+        const file = readAssetFile(root, filename);
+        if (!file) { sendJson(404, { ok: false, error: 'Asset not found' }); return; }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', file.mimeType);
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(file.buffer);
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/assets') {
+        void readJsonBody(req, 25 * 1024 * 1024)
+          .then((body) => {
+            const asset = saveAsset(root, {
+              gameId: String(body.gameId ?? ''),
+              kind: (body.kind as FlowAssetKind) ?? 'still',
+              mimeType: String(body.mimeType ?? 'image/png'),
+              base64: String(body.base64 ?? ''),
+            });
+            sendJson(200, { ok: true, asset, assets: listAssets(root) });
+          })
+          .catch((e) => sendJson(400, { ok: false, error: (e as Error).message }));
+        return;
+      }
+
+      if (req.method === 'DELETE' && url.pathname === '/assets') {
+        const filename = url.searchParams.get('filename') ?? '';
+        if (!filename) { sendJson(400, { ok: false, error: 'Missing filename' }); return; }
+        deleteAsset(root, filename);
+        sendJson(200, { ok: true, assets: listAssets(root) });
+        return;
+      }
+
       sendJson(404, { ok: false, error: 'Not found' });
+    });
+
+    // Same-origin proxy for live ARA games so the Studio iframe can capture canvas frames/clips directly.
+    server.middlewares.use('/__studio/game', (req, res) => {
+      if (!isLocalOrPrivate(req.socket.remoteAddress)) { res.statusCode = 403; res.end('local or private network only'); return; }
+      const rawUrl = req.url ?? '/';
+      const parsed = new URL(rawUrl, 'http://localhost');
+      const parts = parsed.pathname.replace(/^\/+/, '').split('/');
+      const gameId = parts[0] ?? '';
+      const base = GAME_URLS[gameId];
+      if (!base) { res.statusCode = 404; res.end('Unknown game'); return; }
+
+      if (parts.length === 1 && !parsed.pathname.endsWith('/')) {
+        res.statusCode = 302;
+        res.setHeader('Location', `/__studio/game/${gameId}/`);
+        res.end();
+        return;
+      }
+
+      const restPath = parts.slice(1).join('/');
+      const target = `${base}${restPath}${parsed.search}`;
+      void fetch(target)
+        .then(async (upstream) => {
+          const buf = Buffer.from(await upstream.arrayBuffer());
+          res.statusCode = upstream.status;
+          res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'application/octet-stream');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(buf);
+        })
+        .catch((e) => {
+          res.statusCode = 502;
+          res.end(`Upstream game fetch failed: ${(e as Error).message}`);
+        });
     });
   },
 });
