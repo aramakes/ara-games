@@ -7,7 +7,7 @@ export type StudioGroup = { name: string; icon?: string; accent?: string; note?:
 // Which boxes are open is remembered in this browser only (a convenience: everything works without it).
 const OPEN_KEY = 'ara-hub-studio-open';
 export const readOpen = (): string[] => {
-  try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '["Checklist","Finished videos"]'); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '["Checklist","Flow & Veo Studio","Finished videos"]'); } catch { return []; }
 };
 const saveOpen = (names: string[]) => { try { localStorage.setItem(OPEN_KEY, JSON.stringify(names)); } catch { /* fine */ } };
 

@@ -18,6 +18,15 @@ import { CALLBACK, youtube } from './tools/youtube.ts';
 
 const THIS_PC = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
+const isLocalOrPrivate = (addr?: string): boolean => {
+  if (!addr) return false;
+  if (THIS_PC.includes(addr)) return true;
+  const ip = addr.startsWith('::ffff:') ? addr.slice(7) : addr;
+  if (ip.startsWith('192.168.') || ip.startsWith('10.')) return true;
+  const m = /^100\.(\d+)\./.exec(ip);
+  return m ? Number(m[1]) >= 64 && Number(m[1]) <= 127 : false;
+};
+
 // ARA World is an offline app (vite-plugin-pwa): run locally on the same address (localhost:5173), it leaves a service
 // worker behind that keeps serving ARA World's saved page here, so the hub only loads on a hard reload (Shift+R). Under
 // `npm run dev` the hub answers the browser's routine check of /sw.js with a worker that removes itself and reloads
@@ -156,7 +165,7 @@ const studioFlow = (): Plugin => ({
   configureServer(server) {
     const root = server.config.root;
     server.middlewares.use('/__studio/flow', (req, res) => {
-      if (!THIS_PC.includes(req.socket.remoteAddress ?? '')) { res.statusCode = 403; res.end('this PC only'); return; }
+      if (!isLocalOrPrivate(req.socket.remoteAddress)) { res.statusCode = 403; res.end('local or private network only'); return; }
       const url = new URL(req.url ?? '/', 'http://localhost');
       const sendJson = (status: number, body: unknown) => {
         res.statusCode = status;
