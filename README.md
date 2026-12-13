@@ -17,7 +17,7 @@ Each game is its own project with its own repo and site; the hub only shows a ca
 | ARA World | Walk around a town, dress up and feed pets | [ara-world](https://github.com/aramakes/ara-world) |
 | ARA Driving | Take jobs, buy fuel and style your own car | [ara-driving](https://github.com/aramakes/ara-driving) |
 | Nail Paint DIY Game | Paint claws, paws and nails with colours and stickers | [nail-paint-diy-game](https://github.com/aramakes/nail-paint-diy-game) |
-| Case Studio | Make a colourful phone cover to show off | a Claude artifact |
+| Case Studio | Make a colourful phone cover to show off | [case-studio](https://github.com/aramakes/case-studio) |
 | Cat Crates | Be a cat, do quests and open surprise crates | [cat-crates](https://github.com/aramakes/cat-crates) |
 
 **A game opens on the hub once its video is out.** Before that, its card says "coming soon". A card can be opened
