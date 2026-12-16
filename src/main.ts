@@ -96,3 +96,15 @@ if (shown.length) {
 // The studio column (recording screens, checklist, channel numbers) is only for this PC: it loads under `npm run dev`,
 // and the build drops it. See src/studio/studio.ts.
 if (import.meta.env.DEV) await import('./studio/studio.ts');
+
+// Offline spike (docs/offline-spike-report.md): the public site registers the hub's service worker, so the hub
+// survives a dropped connection after its first online visit. Dev never registers: the dev server answers /sw.js
+// with a worker that removes itself (vite.config.ts), because a game's worker can linger on localhost. A failed
+// registration must never break the hub, hence the catch.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('sw.js').catch((err: unknown) => {
+      console.warn('ara-games: service worker not registered:', err);
+    });
+  });
+}

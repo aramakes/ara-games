@@ -84,8 +84,19 @@ the file, and `npm run check` tests it.
 | `public/` | `games.json`, `links.json`, the icons and the background art |
 | `schemas/` | The rules: game cards, the shared player, the parent links, YouTube numbers, the studio checklist (each with tests) |
 | `kit/profile.ts` | The shared profile store the games copy |
+| `public/manifest.webmanifest`, `public/sw.js`, `docs/offline-spike-report.md` | The offline spike below: home-screen install + offline cache (evaluation, pending the owner's device measurements) |
 | `src/studio/`, `tools/` | The studio column, below |
 | `prompts/`, `tools/hub-copy.ts`, `tools/llm.ts` | An earlier way of writing taglines with a local model. That model is no longer available, so taglines are written by hand to the card rules |
+
+## Offline (spike, evaluation)
+
+On the public site the hub now registers a service worker (`public/sw.js`) and ships a web app
+manifest (`public/manifest.webmanifest`), so after its first online visit it survives a dropped
+connection and installs to a home screen. This is a spike, not a product commitment: device
+numbers are pending the owner's measurements. `npm run spike:offline` reproduces the automated
+measurements; [`docs/offline-spike-report.md`](docs/offline-spike-report.md) holds the go/no-go
+report, the caching-strategy comparison and the forced-refresh escape hatch. Dev (`npm run dev`)
+never registers the worker.
 
 ## The studio column (local only)
 

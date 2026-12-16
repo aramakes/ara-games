@@ -1,0 +1,17 @@
+{
+  "name": "ARA Games",
+  "short_name": "ARA Games",
+  "description": "The home page for the ARA games: one card per game, linking out to where each game lives.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#120a26",
+  "theme_color": "#120a26",
+  "lang": "en",
+  "dir": "ltr",
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
