@@ -59,6 +59,20 @@ describe('game cards', () => {
   });
 });
 
+describe('the Shape Shot card', () => {
+  // Staged 19 Dec 2026 from the 2026-12-17 pitch, verify-then-stage: the audit found six games on the hub and
+  // none of them an arcade or aim game, and the id shape_shot free. The card stays closed until the game's own
+  // repo exists, its stack is measured and her video is out; opening it is a deliberate commit that updates this.
+  const shot = (reg as GameCard[]).find((g) => g.id === 'shape_shot');
+
+  it('is on the hub as soon, and not playable anywhere until then', () => {
+    expect(shot, 'shape_shot is missing from public/games.json').toBeDefined();
+    expect(shot!.status).toBe('soon');
+    expect(isPlayable(shot!, false)).toBe(false); // the public site
+    expect(isPlayable(shot!, true)).toBe(false); // and home, while it is soon
+  });
+});
+
 describe('who can play', () => {
   const vid = { ...ok, video: 'https://youtu.be/abc' };
   it('on the public site, only a live game with her video out', () => {

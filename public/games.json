@@ -53,5 +53,14 @@
     "icon": "nail-paint-diy-game.svg",
     "status": "live",
     "accent": "#e85d9a"
+  },
+  {
+    "id": "shape_shot",
+    "name": "Shape Shot",
+    "tagline": "Tap the glowing shapes before they fade away.",
+    "url": "https://aramakes.github.io/shape-shot/",
+    "icon": "shape-shot.svg",
+    "status": "soon",
+    "accent": "#39e75f"
   }
 ]
