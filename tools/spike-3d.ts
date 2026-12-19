@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { auditHouse, formatAuditTable } from './three-audit.js';
+import { auditHouse, formatAuditTable } from './three-audit.ts';
 
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested in tools/spike-3d.test.ts)
