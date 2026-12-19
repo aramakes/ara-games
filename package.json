@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
-    "spike:offline": "node tools/offline-spike.ts"
+    "spike:offline": "node tools/offline-spike.ts",
+    "spike:3d": "node tools/spike-3d.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
@@ -19,5 +20,9 @@
     "undici": "^8.12.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.5"
+  },
+  "dependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
   }
 }
