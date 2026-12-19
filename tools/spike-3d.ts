@@ -3,10 +3,8 @@
 // It audits house projects, measures the 3D scene on WebGPU and WebGL2 paths, and reports the results.
 // Device measurements are pending owner measurement (this script runs headless).
 import { spawnSync } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { auditHouse, formatAuditTable } from './three-audit.ts';
 
@@ -27,6 +25,10 @@ export function renderSpikeTable(rows: SpikeMeasurement[]): string {
     lines.push(`| ${row.metric} | ${row.value} | ${row.device} | ${row.status} |`);
   }
   return lines.join('\n');
+}
+
+export function resolveProjectRoot(metaUrl: string = import.meta.url): string {
+  return resolve(dirname(fileURLToPath(metaUrl)), '..');
 }
 
 export function formatDelta(webgpu: number, webgl2: number): string {
@@ -99,7 +101,6 @@ async function run(root: string): Promise<{ failures: string[]; rows: SpikeMeasu
 function estimateBundleSize(dir: string): number {
   let total = 0;
   try {
-    const { readdirSync } = require('node:fs');
     const walk = (d: string) => {
       for (const entry of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, entry.name);
@@ -140,7 +141,7 @@ TSL learning budget: the house has written no TSL yet. A day is budgeted to lear
 If it fights back, the measurement falls back to plain MeshStandardMaterial.`;
 
 async function main(): Promise<void> {
-  const root = resolve(fileURLToPath(import.meta.url), '../..');
+  const root = resolveProjectRoot(import.meta.url);
   console.log('== ARA Games 3D Without an Engine spike ==\n');
   const { failures, rows, notes } = await run(root);
   console.log(renderSpikeTable(rows));

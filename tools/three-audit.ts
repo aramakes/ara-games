@@ -1,6 +1,6 @@
 // Audit module for the 3D Without an Engine spike (docs/3d-without-engine-report.md).
 // This scans the house's shipping projects to find Three.js versions and render paths.
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export type ProjectAudit = {
@@ -32,7 +32,6 @@ export function auditProject(projectPath: string, name: string): ProjectAudit | 
     const srcPath = join(projectPath, 'src');
     if (existsSync(srcPath)) {
       try {
-        const { readdirSync } = require('node:fs');
         const files = readdirSync(srcPath, { recursive: true }) as string[];
         for (const file of files) {
           if (typeof file === 'string' && (file.endsWith('.ts') || file.endsWith('.js'))) {

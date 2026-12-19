@@ -2,8 +2,8 @@
 // This builds the smallest honest 3D scene: one car mesh, one ground plane, fixed camera,
 // and a TSL-authored procedural material (or MeshStandardMaterial fallback).
 import * as THREE from 'three';
-import { WebGPURenderer } from 'three/webgpu';
-import { abs, floor, float, material, mix, normalWorld, oneMinus, positionWorld, sin, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { MeshStandardNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { float, mix, positionWorld, uniform } from 'three/tsl';
 
 export type RenderMode = 'webgpu' | 'webgl2';
 
@@ -57,9 +57,21 @@ export function createScene(): { scene: THREE.Scene; camera: THREE.PerspectiveCa
   return { scene, camera, car };
 }
 
+export type RendererLike = {
+  setSize(width: number, height: number, updateStyle?: boolean): void;
+  render(scene: THREE.Scene, camera: THREE.Camera): void;
+  dispose(): void;
+};
+
+export type MeasureDeps = {
+  createRenderer?: (mode: RenderMode, canvas: HTMLCanvasElement) => Promise<RendererLike>;
+  requestAnimationFrame?: (callback: FrameRequestCallback) => number;
+  cancelAnimationFrame?: (handle: number) => void;
+};
+
 /**
  * Creates a TSL material for the car (procedural checker pattern).
- * Falls back to MeshStandardMaterial if TSL fails.
+ * Falls back to null if TSL fails so the caller can keep MeshStandardMaterial.
  */
 export function createTSLMaterial(): THREE.Material | null {
   try {
@@ -68,16 +80,14 @@ export function createTSLMaterial(): THREE.Material | null {
     const color1 = uniform(new THREE.Color(0xff0000));
     const color2 = uniform(new THREE.Color(0xffff00));
 
-    const mat = material(() => {
-      const pos = positionWorld;
-      const uv = pos.xz.mul(scale).floor();
-      const checker = uv.x.add(uv.y).mod(2);
-      const color = mix(color1, color2, checker);
-      return {
-        colorNode: color,
-        roughnessNode: float(0.7),
-      };
-    });
+    const pos = positionWorld;
+    const uv = pos.xz.mul(scale).floor();
+    const checker = uv.x.add(uv.y).mod(2);
+    const color = mix(color1, color2, checker);
+
+    const mat = new MeshStandardNodeMaterial();
+    mat.colorNode = color;
+    mat.roughnessNode = float(0.7);
 
     return mat;
   } catch {
@@ -105,7 +115,8 @@ export async function createRenderer(mode: RenderMode, canvas: HTMLCanvasElement
 export async function measure(
   config: SceneConfig,
   canvas: HTMLCanvasElement,
-  durationMs: number = 300_000 // 5 minutes default
+  durationMs: number = 300_000, // 5 minutes default
+  deps: MeasureDeps = {}
 ): Promise<MeasurementResult> {
   const { scene, camera, car } = createScene();
   
@@ -119,17 +130,21 @@ export async function measure(
     }
   }
 
-  const renderer = await createRenderer(config.mode, canvas);
+  const rendererFactory = deps.createRenderer ?? createRenderer;
+  const requestRaf = deps.requestAnimationFrame ?? ((cb: FrameRequestCallback) => requestAnimationFrame(cb));
+  const cancelRaf = deps.cancelAnimationFrame ?? ((id: number) => cancelAnimationFrame(id));
+
+  const renderer = await rendererFactory(config.mode, canvas);
   renderer.setSize(canvas.width, canvas.height, false);
 
   let frames = 0;
   const startTime = performance.now();
-  let rafId: number;
+  let rafId: number | undefined;
 
   const measureMemory = (): number => {
-    const perf = performance as any;
+    const perf = performance as unknown as { memory?: { usedJSHeapSize: number } };
     if (perf.memory) {
-      return (perf.memory.usedJSHeapSize / 1_048_576);
+      return perf.memory.usedJSHeapSize / 1_048_576;
     }
     return 0;
   };
@@ -149,27 +164,28 @@ export async function measure(
 
     const elapsed = performance.now() - startTime;
     if (elapsed < durationMs) {
-      rafId = requestAnimationFrame(renderLoop);
+      rafId = requestRaf(renderLoop);
     }
   };
 
   renderLoop();
 
   // Wait for completion
+  const pollMs = Math.min(100, Math.max(1, durationMs));
   await new Promise<void>((resolve) => {
     const checkDone = () => {
       if (performance.now() - startTime >= durationMs) {
-        cancelAnimationFrame(rafId);
+        if (rafId !== undefined) cancelRaf(rafId);
         resolve();
       } else {
-        setTimeout(checkDone, 100);
+        setTimeout(checkDone, pollMs);
       }
     };
     checkDone();
   });
 
   const duration = performance.now() - startTime;
-  const fps = (frames / duration) * 1000;
+  const fps = duration > 0 ? (frames / duration) * 1000 : 0;
 
   renderer.dispose();
 

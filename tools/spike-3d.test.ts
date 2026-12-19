@@ -1,8 +1,10 @@
 // Unit tests for the 3D Without an Engine spike.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import * as THREE from 'three';
 import { auditProject, formatAuditTable, type ProjectAudit } from './three-audit.js';
-import { renderSpikeTable, formatDelta, type SpikeMeasurement } from './spike-3d.js';
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { renderSpikeTable, formatDelta, resolveProjectRoot, type SpikeMeasurement } from './spike-3d.js';
+import { createScene, createTSLMaterial, measure } from '../spike/3d-scene.js';
+import { existsSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -114,5 +116,127 @@ describe('spike-3d', () => {
     expect(formatDelta(60, 30)).toBe('+30 fps (+100%)');
     expect(formatDelta(30, 60)).toBe('-30 fps (-50%)');
     expect(formatDelta(50, 50)).toBe('+0 fps (+0%)');
+  });
+
+  it('resolves the project root from tools/spike-3d.ts rather than its parent', () => {
+    const spikeScriptUrl = new URL('./spike-3d.ts', import.meta.url).href;
+    const root = resolveProjectRoot(spikeScriptUrl);
+    expect(existsSync(join(root, 'package.json'))).toBe(true);
+    expect(existsSync(join(root, 'spike', '3d-scene.ts'))).toBe(true);
+  });
+});
+
+describe('3d-scene', () => {
+  it('createScene builds a scene with camera, car mesh, ground plane, and lights', () => {
+    const { scene, camera, car } = createScene();
+
+    expect(scene).toBeInstanceOf(THREE.Scene);
+    expect(scene.background).toBeInstanceOf(THREE.Color);
+    expect((scene.background as THREE.Color).getHex()).toBe(0x87ceeb);
+
+    expect(camera).toBeInstanceOf(THREE.PerspectiveCamera);
+    expect(camera.fov).toBe(50);
+    expect(camera.position.toArray()).toEqual([0, 5, 10]);
+
+    expect(car).toBeInstanceOf(THREE.Mesh);
+    expect(car.geometry).toBeInstanceOf(THREE.BoxGeometry);
+    expect(car.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(car.position.toArray()).toEqual([0, 0.25, 0]);
+
+    const meshes = scene.children.filter((c): c is THREE.Mesh => c instanceof THREE.Mesh);
+    const lights = scene.children.filter((c): c is THREE.Light => c instanceof THREE.Light);
+    expect(meshes).toHaveLength(2);
+    expect(lights.some((l) => l instanceof THREE.AmbientLight)).toBe(true);
+    expect(lights.some((l) => l instanceof THREE.DirectionalLight)).toBe(true);
+  });
+
+  it('createTSLMaterial returns a Three.js node material with color and roughness nodes', () => {
+    const mat = createTSLMaterial();
+    expect(mat).not.toBeNull();
+    expect(mat).toBeInstanceOf(THREE.Material);
+    const nodeMat = mat as THREE.Material & { colorNode?: unknown; roughnessNode?: unknown };
+    expect(nodeMat.colorNode).toBeDefined();
+    expect(nodeMat.roughnessNode).toBeDefined();
+  });
+
+  it('measure runs with standard material in webgl2 mode and disposes renderer', async () => {
+    const renderedCarMaterials: THREE.Material[] = [];
+    const renderer = {
+      setSize: vi.fn(),
+      render: vi.fn((scene: THREE.Scene) => {
+        const meshes = scene.children.filter((c): c is THREE.Mesh => c instanceof THREE.Mesh);
+        const carMesh = meshes.find((m) => m.geometry instanceof THREE.BoxGeometry);
+        if (carMesh && !Array.isArray(carMesh.material)) {
+          renderedCarMaterials.push(carMesh.material);
+        }
+      }),
+      dispose: vi.fn(),
+    };
+    const createRenderer = vi.fn(async () => renderer);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let nextId = 1;
+    const requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
+      const id = nextId++;
+      timers.push(setTimeout(() => cb(performance.now()), 5));
+      return id;
+    });
+    const cancelAnimationFrame = vi.fn();
+
+    const canvas = { width: 800, height: 450 } as HTMLCanvasElement;
+    const result = await measure(
+      { mode: 'webgl2', useTSL: false },
+      canvas,
+      20,
+      { createRenderer, requestAnimationFrame, cancelAnimationFrame }
+    );
+    timers.forEach((t) => clearTimeout(t));
+
+    expect(createRenderer).toHaveBeenCalledWith('webgl2', canvas);
+    expect(renderer.setSize).toHaveBeenCalledWith(800, 450, false);
+    expect(renderer.render).toHaveBeenCalled();
+    expect(renderer.dispose).toHaveBeenCalledTimes(1);
+    expect(cancelAnimationFrame).toHaveBeenCalled();
+    expect(renderedCarMaterials[0]).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(result.mode).toBe('webgl2');
+    expect(result.materialPath).toBe('standard');
+    expect(result.fps).toBeGreaterThanOrEqual(0);
+    expect(Number.isFinite(result.fps)).toBe(true);
+    expect(result.memoryMB).toBeGreaterThanOrEqual(0);
+    expect(result.durationMs).toBeGreaterThanOrEqual(15);
+  });
+
+  it('measure swaps to TSL material in webgpu mode when useTSL is true', async () => {
+    const renderedCarMaterials: THREE.Material[] = [];
+    const renderer = {
+      setSize: vi.fn(),
+      render: vi.fn((scene: THREE.Scene) => {
+        const meshes = scene.children.filter((c): c is THREE.Mesh => c instanceof THREE.Mesh);
+        const carMesh = meshes.find((m) => m.geometry instanceof THREE.BoxGeometry);
+        if (carMesh && !Array.isArray(carMesh.material)) {
+          renderedCarMaterials.push(carMesh.material);
+        }
+      }),
+      dispose: vi.fn(),
+    };
+    const createRenderer = vi.fn(async () => renderer);
+    const requestAnimationFrame = vi.fn(() => 1);
+    const cancelAnimationFrame = vi.fn();
+
+    const canvas = { width: 640, height: 360 } as HTMLCanvasElement;
+    const result = await measure(
+      { mode: 'webgpu', useTSL: true },
+      canvas,
+      0,
+      { createRenderer, requestAnimationFrame, cancelAnimationFrame }
+    );
+
+    expect(createRenderer).toHaveBeenCalledWith('webgpu', canvas);
+    expect(result.mode).toBe('webgpu');
+    expect(result.materialPath).toBe('tsl');
+    expect(renderedCarMaterials[0]).not.toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect((renderedCarMaterials[0] as THREE.Material & { colorNode?: unknown }).colorNode).toBeDefined();
+    expect(cancelAnimationFrame).not.toHaveBeenCalled();
+    expect(Number.isFinite(result.fps)).toBe(true);
+    expect(renderer.dispose).toHaveBeenCalledTimes(1);
   });
 });
