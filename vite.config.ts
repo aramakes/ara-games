@@ -1,10 +1,12 @@
 // ARA Games hub: a tiny card grid that links to each game. Same origin on GitHub Pages
 // (aramakes.github.io), so hub and games share one IndexedDB profile via kit/profile.ts.
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import type { GameCard } from './schemas/game.ts';
 import { autoCaptureGame, type AutoCaptureRequest } from './tools/capture.ts';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
+import { buildLlmsTxt, buildRobotsTxt, buildSitemapXml, injectSeoIntoHtml } from './tools/seo.ts';
 import {
   GAME_URLS,
   STARTER_PRESETS,
@@ -302,8 +304,33 @@ const studioFlow = (): Plugin => ({
   },
 });
 
+// Build-time SEO & AI-engine discovery: prerender live game cards and JSON-LD into dist/index.html,
+// and emit robots.txt, sitemap.xml, and llms.txt alongside the static bundle.
+const araGamesSeo = (): Plugin => {
+  let root = process.cwd();
+  const readGames = (): GameCard[] =>
+    JSON.parse(readFileSync(join(root, 'public/games.json'), 'utf8')) as GameCard[];
+
+  return {
+    name: 'ara-games-seo',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+    },
+    transformIndexHtml(html) {
+      return injectSeoIntoHtml(html, readGames());
+    },
+    generateBundle() {
+      const games = readGames();
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: buildRobotsTxt() });
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: buildSitemapXml(games) });
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: buildLlmsTxt(games) });
+    },
+  };
+};
+
 export default defineConfig({
   base: './',
-  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist(), studioFlow()],
+  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist(), studioFlow(), araGamesSeo()],
   test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts', 'tools/**/*.test.ts'] },
 });

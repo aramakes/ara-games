@@ -10,7 +10,20 @@
          uses for its home-screen icon; the manifest drives Android Chrome's install and iOS 16.4+. -->
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-512.png" />
-    <title>ARA Games</title>
+    <title>ARA Games — Free, Ad-Free Browser Games for Kids</title>
+    <meta name="description" content="Play free, ad-free browser games for kids made from Ara's notebook ideas. No accounts, no downloads, and no in-app purchases — works on phones, tablets, and computers." />
+    <link rel="canonical" href="https://aramakes.github.io/ara-games/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ARA Games" />
+    <meta property="og:title" content="ARA Games — Free, Ad-Free Browser Games for Kids" />
+    <meta property="og:description" content="Play free, ad-free browser games for kids made from Ara's notebook ideas. No accounts, no downloads, and no in-app purchases — works on phones, tablets, and computers." />
+    <meta property="og:url" content="https://aramakes.github.io/ara-games/" />
+    <meta property="og:image" content="https://aramakes.github.io/ara-games/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="ARA Games — Free, Ad-Free Browser Games for Kids" />
+    <meta name="twitter:description" content="Play free, ad-free browser games for kids made from Ara's notebook ideas. No accounts, no downloads, and no in-app purchases." />
+    <meta name="twitter:image" content="https://aramakes.github.io/ara-games/icon-512.png" />
+    <!-- SEO_JSONLD -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
     <style>
@@ -76,6 +89,16 @@
       #parents a:hover, #parents a:focus-visible { transform: translateY(-2px); box-shadow: 0 0 18px #c9a7ff66; }
       #parents a b { font-size: 16px; font-weight: 600; color: var(--lav); }
       #parents a span { font-size: 13px; color: var(--muted); }
+      #about { max-width: 1100px; padding: 0 22px 32px; }
+      #about h2 { font-size: 18px; font-weight: 600; color: var(--lav); margin: 0 0 12px; }
+      #about .faq { display: grid; gap: 10px; }
+      #about details { background: var(--panel); border-radius: 16px; padding: 12px 16px;
+        border: 1px solid color-mix(in srgb, var(--glow) 40%, transparent); }
+      #about summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--txt); list-style: none; }
+      #about summary::-webkit-details-marker { display: none; }
+      #about summary::after { content: '+'; float: right; color: var(--glow); font-weight: 700; }
+      #about details[open] summary::after { content: '−'; }
+      #about details p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
       @media (max-width: 520px) { h1 { font-size: 28px; } a.hero img { width: 84px; height: 118px; } a.hero b { font-size: 18px; } }
       @media (prefers-reduced-motion: reduce) { a.card, a.hero, #parents a { transition: none; } }
     </style>
@@ -94,6 +117,27 @@
       <div class="words"><b>Watch ARA Makes on YouTube</b><span>See how Ara's notebook ideas became these games</span></div>
     </a>
     <main id="grid"></main>
+    <section id="about" aria-labelledby="about-heading">
+      <h2 id="about-heading">About ARA Games</h2>
+      <div class="faq">
+        <details>
+          <summary>What is ARA Games?</summary>
+          <p>ARA Games is a hub of free browser games turned from Ara's notebook sketches into playable web games, featured on the ARA Makes YouTube channel.</p>
+        </details>
+        <details>
+          <summary>Are ARA Games free and safe for kids?</summary>
+          <p>Yes. Every game is free to play with no ads, no in-app purchases, no accounts, and no personal data collected.</p>
+        </details>
+        <details>
+          <summary>What devices do ARA Games work on?</summary>
+          <p>The games run directly in any modern web browser on phones, tablets, Chromebooks, laptops, and desktops with no downloads required.</p>
+        </details>
+        <details>
+          <summary>How do coins work across games?</summary>
+          <p>Coins and progress are saved locally in your browser using IndexedDB so they carry between games without creating an account.</p>
+        </details>
+      </div>
+    </section>
     </div>
     <aside id="studio-col" hidden></aside>
     </div>

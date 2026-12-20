@@ -85,6 +85,7 @@ the file, and `npm run check` tests it.
 | `schemas/` | The rules: game cards, the shared player, the parent links, YouTube numbers, the studio checklist (each with tests) |
 | `kit/profile.ts` | The shared profile store the games copy |
 | `public/manifest.webmanifest`, `public/sw.js`, `docs/offline-spike-report.md` | The offline spike below: home-screen install + offline cache (evaluation, pending the owner's device measurements) |
+| `tools/seo.ts` | Build-time prerendered game cards, JSON-LD structured data, `robots.txt`, `sitemap.xml`, and `llms.txt` |
 | `src/studio/`, `tools/` | The studio column, below |
 | `prompts/`, `tools/hub-copy.ts`, `tools/llm.ts` | An earlier way of writing taglines with a local model. That model is no longer available, so taglines are written by hand to the card rules |
 

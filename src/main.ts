@@ -16,6 +16,7 @@ playerLine.textContent = player.coins ? `🪙 ${player.coins} coins` : '';
 // Public site: a game opens only once Ara's video about it is out. At home (npm run dev) every live game opens, and the
 // ones still waiting for a video say so.
 const home = import.meta.env.DEV;
+grid.replaceChildren();
 for (const g of games) {
   const open = isPlayable(g, home);
   const a = document.createElement('a');
