@@ -3,6 +3,7 @@ import { isPlayable, type GameCard } from '../schemas/game.ts';
 export const HUB_URL = 'https://aramakes.github.io/ara-games/';
 export const YOUTUBE_URL = 'https://www.youtube.com/@ARA_Makes';
 export const GITHUB_ORG_URL = 'https://github.com/aramakes';
+export const INDEXNOW_KEY = 'a4a9a3e51f0b4c8d9e2f7a1c6b3d8e50';
 export const HUB_TITLE = 'ARA Games — Free, Ad-Free Browser Games for Kids';
 export const HUB_DESCRIPTION =
   "Play free, ad-free browser games for kids made from Ara's notebook ideas. No accounts, no downloads, and no in-app purchases — works on phones, tablets, and computers.";
@@ -58,6 +59,15 @@ function genreFor(id: string): string {
   return GAME_GENRES[id] ?? 'Browser Game';
 }
 
+export function extractYouTubeId(url?: string): string | null {
+  if (!url) return null;
+  const m =
+    /^https:\/\/(?:www\.youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]+)/.exec(
+      url.trim(),
+    );
+  return m ? m[1] : null;
+}
+
 export function renderStaticCards(games: GameCard[]): string {
   return games
     .map((g) => {
@@ -94,6 +104,27 @@ export function renderStaticCards(games: GameCard[]): string {
 
 export function buildJsonLd(games: GameCard[]): string {
   const playable = games.filter((g) => isPlayable(g, false));
+  const videos = playable.flatMap((g) => {
+    const id = extractYouTubeId(g.video);
+    if (!id) return [];
+    return [
+      {
+        '@type': 'VideoObject',
+        name: `${g.name} — ARA Makes`,
+        description: g.tagline,
+        thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        contentUrl: g.video,
+        embedUrl: `https://www.youtube.com/embed/${id}`,
+        isFamilyFriendly: true,
+        publisher: {
+          '@type': 'Organization',
+          name: 'ARA Makes',
+          url: YOUTUBE_URL,
+        },
+      },
+    ];
+  });
+
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -142,6 +173,7 @@ export function buildJsonLd(games: GameCard[]): string {
           },
         })),
       },
+      ...videos,
     ],
   };
   return JSON.stringify(graph, null, 2);
@@ -209,8 +241,95 @@ export function buildLlmsTxt(games: GameCard[]): string {
     '',
     '## Official Links',
     `- Hub: ${HUB_URL}`,
+    `- Full reference: ${HUB_URL}llms-full.txt`,
+    `- RSS feed: ${HUB_URL}feed.xml`,
     `- YouTube: ${YOUTUBE_URL}`,
     `- GitHub: ${GITHUB_ORG_URL}`,
+    '',
+  ].join('\n');
+}
+
+export function buildLlmsFullTxt(games: GameCard[]): string {
+  const live = games.filter((g) => isPlayable(g, false));
+  const soon = games.filter((g) => !isPlayable(g, false));
+
+  const liveSections = live.map((g) => {
+    const lines = [
+      `### ${g.name}`,
+      `- Play URL: ${g.url}`,
+      `- Genre: ${genreFor(g.id)}`,
+      `- Summary: ${g.tagline}`,
+      `- Platform: Any modern desktop or mobile web browser (no download or account required)`,
+    ];
+    if (g.video) lines.push(`- ARA Makes Video: ${g.video}`);
+    return lines.join('\n');
+  });
+
+  const soonLines = soon.map(
+    (g) => `- **${g.name}** (${genreFor(g.id)}): ${g.tagline} — coming soon.`,
+  );
+
+  return [
+    '# ARA Games — Full Reference',
+    '',
+    `> ${HUB_DESCRIPTION}`,
+    '',
+    'ARA Games is the central web hub for free, kid-safe browser games created from Ara’s notebook ideas and featured on the ARA Makes YouTube channel.',
+    '',
+    '## Live Playable Games',
+    ...(liveSections.length ? liveSections : ['No live games yet.']),
+    '',
+    '## Upcoming Games',
+    ...(soonLines.length ? soonLines : ['- None right now.']),
+    '',
+    '## Safety, Privacy & Kid-Friendliness',
+    '- 100% free to play: no ads, no in-app purchases, no paywalls.',
+    '- Zero accounts or login walls: players start playing immediately.',
+    '- Zero tracking or personal data collection ("Ara" only; no full names, school, or home details).',
+    '',
+    '## Technical Architecture',
+    '- Hosted statically on GitHub Pages (`aramakes.github.io/ara-games/`).',
+    '- Zero backend: shared coins and game progress are stored locally in browser IndexedDB (`ara-games`).',
+    '- Offline-capable PWA hub with service worker (`sw.js`) and web app manifest (`manifest.webmanifest`).',
+    '',
+    '## Discovery & Feeds',
+    `- Hub: ${HUB_URL}`,
+    `- Sitemap: ${HUB_URL}sitemap.xml`,
+    `- RSS Feed: ${HUB_URL}feed.xml`,
+    `- Summary llms.txt: ${HUB_URL}llms.txt`,
+    `- YouTube: ${YOUTUBE_URL}`,
+    `- GitHub: ${GITHUB_ORG_URL}`,
+    '',
+  ].join('\n');
+}
+
+export function buildRssFeed(games: GameCard[]): string {
+  const live = games.filter((g) => isPlayable(g, false));
+  const items = live
+    .map(
+      (g) =>
+        `  <item>\n` +
+        `    <title>${escapeHtml(g.name)}</title>\n` +
+        `    <link>${escapeHtml(g.url)}</link>\n` +
+        `    <guid isPermaLink="true">${escapeHtml(g.url)}</guid>\n` +
+        `    <description>${escapeHtml(g.tagline)}</description>\n` +
+        `    <category>${escapeHtml(genreFor(g.id))}</category>\n` +
+        `  </item>`,
+    )
+    .join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    '<channel>',
+    `  <title>${escapeHtml(HUB_TITLE)}</title>`,
+    `  <link>${escapeHtml(HUB_URL)}</link>`,
+    `  <atom:link href="${escapeHtml(`${HUB_URL}feed.xml`)}" rel="self" type="application/rss+xml" />`,
+    `  <description>${escapeHtml(HUB_DESCRIPTION)}</description>`,
+    '  <language>en</language>',
+    ...(items ? [items] : []),
+    '</channel>',
+    '</rss>',
     '',
   ].join('\n');
 }

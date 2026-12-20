@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { GameCard } from '../schemas/game.ts';
 import {
   HUB_URL,
+  INDEXNOW_KEY,
   buildJsonLd,
+  buildLlmsFullTxt,
   buildLlmsTxt,
   buildRobotsTxt,
+  buildRssFeed,
   buildSitemapXml,
+  extractYouTubeId,
   injectSeoIntoHtml,
   renderStaticCards,
 } from './seo.ts';
@@ -99,6 +103,14 @@ describe('buildJsonLd', () => {
     expect(faq['@type']).toBe('FAQPage');
     expect(Array.isArray(faq.mainEntity)).toBe(true);
     expect((faq.mainEntity as unknown[]).length).toBe(4);
+
+    const video = parsed['@graph'][2];
+    expect(video['@type']).toBe('VideoObject');
+    expect(video.name).toBe('Particle Sandbox — ARA Makes');
+    expect(video.embedUrl).toBe('https://www.youtube.com/embed/w5TX0Nu4XVQ');
+    expect(video.thumbnailUrl).toBe('https://i.ytimg.com/vi/w5TX0Nu4XVQ/hqdefault.jpg');
+    expect(video.isFamilyFriendly).toBe(true);
+    expect(parsed['@graph']).toHaveLength(3);
   });
 });
 
@@ -151,5 +163,38 @@ describe('injectSeoIntoHtml', () => {
     expect(out).toContain('\\u003cstars>');
     expect(out).not.toContain('<!-- SEO_JSONLD -->');
     expect(out).toContain('<main id="grid">\n<a class="card"');
+  });
+});
+
+describe('extractYouTubeId', () => {
+  it('extracts IDs from youtu.be, watch?v=, and shorts URLs', () => {
+    expect(extractYouTubeId('https://youtu.be/w5TX0Nu4XVQ')).toBe('w5TX0Nu4XVQ');
+    expect(extractYouTubeId('https://www.youtube.com/watch?v=abc_123-XYZ')).toBe('abc_123-XYZ');
+    expect(extractYouTubeId('https://www.youtube.com/shorts/short99')).toBe('short99');
+    expect(extractYouTubeId(undefined)).toBeNull();
+  });
+});
+
+describe('buildRssFeed', () => {
+  it('emits valid RSS 2.0 items only for playable games', () => {
+    const rss = buildRssFeed(SAMPLE_GAMES);
+    expect(rss).toContain('<rss version="2.0"');
+    expect(rss).toContain(`${HUB_URL}feed.xml`);
+    expect(rss).toContain('<title>Particle Sandbox</title>');
+    expect(rss).toContain('<title>Early &amp; &lt;Safe&gt;</title>');
+    expect(rss).not.toContain('ARA World');
+    expect(rss).not.toContain('Shape Shot');
+  });
+});
+
+describe('buildLlmsFullTxt', () => {
+  it('includes expanded game details, safety rules, and discovery links', () => {
+    const full = buildLlmsFullTxt(SAMPLE_GAMES);
+    expect(full).toContain('# ARA Games — Full Reference');
+    expect(full).toContain('### Particle Sandbox');
+    expect(full).toContain('ARA Makes Video: https://youtu.be/w5TX0Nu4XVQ');
+    expect(full).toContain('Zero tracking or personal data collection');
+    expect(full).toContain(`${HUB_URL}feed.xml`);
+    expect(INDEXNOW_KEY).toMatch(/^[a-f0-9]{32}$/);
   });
 });

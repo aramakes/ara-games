@@ -6,7 +6,15 @@ import { defineConfig, type Plugin } from 'vite';
 import type { GameCard } from './schemas/game.ts';
 import { autoCaptureGame, type AutoCaptureRequest } from './tools/capture.ts';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
-import { buildLlmsTxt, buildRobotsTxt, buildSitemapXml, injectSeoIntoHtml } from './tools/seo.ts';
+import {
+  INDEXNOW_KEY,
+  buildLlmsFullTxt,
+  buildLlmsTxt,
+  buildRobotsTxt,
+  buildRssFeed,
+  buildSitemapXml,
+  injectSeoIntoHtml,
+} from './tools/seo.ts';
 import {
   GAME_URLS,
   STARTER_PRESETS,
@@ -325,6 +333,9 @@ const araGamesSeo = (): Plugin => {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: buildRobotsTxt() });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: buildSitemapXml(games) });
       this.emitFile({ type: 'asset', fileName: 'llms.txt', source: buildLlmsTxt(games) });
+      this.emitFile({ type: 'asset', fileName: 'llms-full.txt', source: buildLlmsFullTxt(games) });
+      this.emitFile({ type: 'asset', fileName: 'feed.xml', source: buildRssFeed(games) });
+      this.emitFile({ type: 'asset', fileName: `${INDEXNOW_KEY}.txt`, source: `${INDEXNOW_KEY}\n` });
     },
   };
 };

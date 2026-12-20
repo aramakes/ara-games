@@ -43,3 +43,25 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Ping IndexNow
+        continue-on-error: true
+        run: |
+          node -e '
+            const key = "a4a9a3e51f0b4c8d9e2f7a1c6b3d8e50";
+            const hub = "https://aramakes.github.io/ara-games/";
+            const res = await fetch(hub + "sitemap.xml");
+            const xml = res.ok ? await res.text() : "";
+            const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+            const body = {
+              host: "aramakes.github.io",
+              key,
+              keyLocation: hub + key + ".txt",
+              urlList: urls.length ? urls : [hub],
+            };
+            const ping = await fetch("https://api.indexnow.org/indexnow", {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+              body: JSON.stringify(body),
+            });
+            console.log("IndexNow status:", ping.status);
+          '
