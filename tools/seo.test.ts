@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameCard } from '../schemas/game.ts';
 import {
+  CLOUDFLARE_BEACON_TOKEN,
   HUB_URL,
   INDEXNOW_KEY,
   buildJsonLd,
@@ -152,17 +153,19 @@ describe('buildLlmsTxt', () => {
     expect(llms).not.toContain('https://aramakes.github.io/ara-world/');
     expect(llms).not.toContain('https://aramakes.github.io/shape-shot/');
     expect(llms).toContain('no ads, no in-app purchases, and no accounts');
+    expect(llms).toContain('No personal data, no cookies, and no cross-site tracking');
   });
 });
 
 describe('injectSeoIntoHtml', () => {
-  it('injects escaped JSON-LD and prerendered cards into index.html', () => {
+  it('injects escaped JSON-LD, prerendered cards, and Cloudflare beacon into index.html', () => {
     const template = '<html><head><!-- SEO_JSONLD --></head><body><main id="grid"></main></body></html>';
     const out = injectSeoIntoHtml(template, SAMPLE_GAMES);
     expect(out).toContain('<script type="application/ld+json">');
     expect(out).toContain('\\u003cstars>');
     expect(out).not.toContain('<!-- SEO_JSONLD -->');
     expect(out).toContain('<main id="grid">\n<a class="card"');
+    expect(out).toContain(`data-cf-beacon='{"token": "${CLOUDFLARE_BEACON_TOKEN}"}'`);
   });
 });
 
@@ -193,7 +196,7 @@ describe('buildLlmsFullTxt', () => {
     expect(full).toContain('# ARA Games — Full Reference');
     expect(full).toContain('### Particle Sandbox');
     expect(full).toContain('ARA Makes Video: https://youtu.be/w5TX0Nu4XVQ');
-    expect(full).toContain('Zero tracking or personal data collection');
+    expect(full).toContain('No personal data, no cookies, and no cross-site tracking');
     expect(full).toContain(`${HUB_URL}feed.xml`);
     expect(INDEXNOW_KEY).toMatch(/^[a-f0-9]{32}$/);
   });

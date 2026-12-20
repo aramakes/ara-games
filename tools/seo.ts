@@ -4,6 +4,9 @@ export const HUB_URL = 'https://aramakes.github.io/ara-games/';
 export const YOUTUBE_URL = 'https://www.youtube.com/@ARA_Makes';
 export const GITHUB_ORG_URL = 'https://github.com/aramakes';
 export const INDEXNOW_KEY = 'a4a9a3e51f0b4c8d9e2f7a1c6b3d8e50';
+export const CLOUDFLARE_BEACON_TOKEN = '504e2c02cff5484c8492e10f00df7e23';
+export const CLOUDFLARE_BEACON_SCRIPT =
+  `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${CLOUDFLARE_BEACON_TOKEN}"}'></script>`;
 export const HUB_TITLE = 'ARA Games — Free, Ad-Free Browser Games for Kids';
 export const HUB_DESCRIPTION =
   "Play free, ad-free browser games for kids made from Ara's notebook ideas. No accounts, no downloads, and no in-app purchases — works on phones, tablets, and computers.";
@@ -22,7 +25,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: 'Are ARA Games free and safe for kids?',
     answer:
-      'Yes. Every game is free to play with no ads, no in-app purchases, no accounts, and no personal data collected.',
+      'Yes. Every game is free to play with no ads, no in-app purchases, no accounts, no cookies, and no personal data collected.',
   },
   {
     question: 'What devices do ARA Games work on?',
@@ -232,7 +235,7 @@ export function buildLlmsTxt(games: GameCard[]): string {
     '',
     '## Safety & Privacy',
     '- Free to play with no ads, no in-app purchases, and no accounts.',
-    '- No personal data or tracking is collected ("Ara" only; no full names, school, or home details).',
+    '- No personal data, no cookies, and no cross-site tracking (only anonymous aggregate visit counts; "Ara" only; no full names, school, or home details).',
     '',
     '## Technical Overview',
     '- Static web hub and games hosted on GitHub Pages (`aramakes.github.io`).',
@@ -285,7 +288,7 @@ export function buildLlmsFullTxt(games: GameCard[]): string {
     '## Safety, Privacy & Kid-Friendliness',
     '- 100% free to play: no ads, no in-app purchases, no paywalls.',
     '- Zero accounts or login walls: players start playing immediately.',
-    '- Zero tracking or personal data collection ("Ara" only; no full names, school, or home details).',
+    '- No personal data, no cookies, and no cross-site tracking (only anonymous aggregate visit counts; "Ara" only; no full names, school, or home details).',
     '',
     '## Technical Architecture',
     '- Hosted statically on GitHub Pages (`aramakes.github.io/ara-games/`).',
@@ -339,5 +342,6 @@ export function injectSeoIntoHtml(html: string, games: GameCard[]): string {
   const cardsHtml = renderStaticCards(games);
   return html
     .replace('<!-- SEO_JSONLD -->', jsonLdScript)
-    .replace('<main id="grid"></main>', `<main id="grid">\n${cardsHtml}\n</main>`);
+    .replace('<main id="grid"></main>', `<main id="grid">\n${cardsHtml}\n</main>`)
+    .replace('</body>', `  ${CLOUDFLARE_BEACON_SCRIPT}\n  </body>`);
 }
