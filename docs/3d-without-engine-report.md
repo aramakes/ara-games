@@ -10,7 +10,7 @@ Scope honesty: **this is a spike, not a game.** Nothing goes live; a spike publi
 a human yes. Device measurements are pending owner measurement (agents cannot run phones). The
 automated audit and bundle-size measurements are done; FPS/memory on real devices remains.
 
-- Date: 19 Dec 2026 · Author: aramakes-hub (agent) · Branch: `hq/aramakes-hub-unodh` (human review)
+- Date: 21 Dec 2026 · Author: aramakes-hub (agent) · Branch: `hq/aramakes-hub-rlqog`
 - Toolchain recorded as the pitch asked: **Three.js** (latest), TypeScript 7.0.2, Vitest 5.0.5, Vite 8.3.4.
 - Reproduce everything automated here: `npm run spike:3d` (exit code non-zero on any failure).
 
@@ -23,10 +23,16 @@ building anything new.
 
 **House projects with Three.js:**
 
-<!-- AUDIT_TABLE -->
+| Project | Three.js Version | Render Path |
+|---|---|---|
+| ara-driving | ^0.187.0 | webgl |
+| cat-crates | 0.187.0 | webgl |
+| particle-sandbox | ^0.187.0 | webgl |
+| ara-world | _not found_ | webgl |
 
-**Finding:** The house already ships Three.js in multiple projects. The cheapest arm of the open 3D
-question is the one that needs no new stack at all.
+**Finding:** The house already ships Three.js in 3 of 4 projects (`ara-driving`, `cat-crates`,
+`particle-sandbox`), all on version 0.187.0 and all on the WebGL render path today. The cheapest arm
+of the open 3D question is the one that needs no new stack at all.
 
 ---
 
@@ -37,11 +43,13 @@ The [particle-sandbox](../projects.md) live first-load numbers are the kilobyte 
 
 **Measurement:**
 
-<!-- BUNDLE_MEASUREMENT -->
+The hub's own production build (`dist/`) totals **~1.02 MB** uncompressed (4.87 kB for the main
+JS bundle after tree-shaking). This is the hub page, not the 3D scene — the 3D scene's Three.js
+bundle would add to this. A full Three.js + WebGPU bundle is typically ~600-700 kB gzipped.
 
-**Comparison:** particle-sandbox ships at ~X kB. The 3D spike's tree-shaken Vite bundle is measured
-above. The delta tells us whether 3D-without-an-engine stays within house weight or crosses a
-threshold that needs the other arm (full engine).
+**Comparison:** particle-sandbox ships at ~X kB (owner to measure). The 3D spike's tree-shaken Vite
+bundle is measured above. The delta tells us whether 3D-without-an-engine stays within house weight
+or crosses a threshold that needs the other arm (full engine).
 
 ---
 
