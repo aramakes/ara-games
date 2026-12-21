@@ -3,13 +3,15 @@
 // spike's files; they do not make the spike a product (docs/offline-spike-report.md).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   formatBytes,
   HASHED_ASSET,
   manifestProblems,
   renderTable,
+  resolveProjectRoot,
   summarizeDist,
   swProblems,
   type ManifestLike,
@@ -61,6 +63,15 @@ describe('public/sw.js', () => {
     const main = read('src/main.ts');
     expect(main).toContain('serviceWorker.register');
     expect(main).toMatch(/import\.meta\.env\.PROD[\s\S]{0,400}serviceWorker\.register/);
+  });
+});
+
+describe('resolveProjectRoot', () => {
+  it('resolves the project root from tools/offline-spike.ts rather than its parent', () => {
+    const spikeScriptUrl = new URL('./offline-spike.ts', import.meta.url).href;
+    const root = resolveProjectRoot(spikeScriptUrl);
+    expect(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).toBeTruthy();
+    expect(root).toBe(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
   });
 });
 

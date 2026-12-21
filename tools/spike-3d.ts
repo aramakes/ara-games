@@ -34,14 +34,14 @@ export function resolveProjectRoot(metaUrl: string = import.meta.url): string {
 export function resolveHouseRoot(projectRoot: string): string {
   let current = resolve(projectRoot);
   while (true) {
-    const parent = dirname(current);
-    if (parent === current) break;
     try {
-      const pkg = JSON.parse(readFileSync(join(parent, 'ara-games/package.json'), 'utf-8'));
-      if (pkg.name === 'ara-games') return parent;
+      const pkg = JSON.parse(readFileSync(join(current, 'ara-games/package.json'), 'utf-8'));
+      if (pkg.name === 'ara-games') return current;
     } catch {
       // Not the ARA_ORG root, keep walking up
     }
+    const parent = dirname(current);
+    if (parent === current) break;
     current = parent;
   }
   return resolve(projectRoot, '..');

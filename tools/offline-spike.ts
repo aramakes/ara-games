@@ -29,6 +29,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Pure helpers (unit-tested in tools/offline-spike.test.ts)
 // ---------------------------------------------------------------------------
 
+export function resolveProjectRoot(metaUrl: string = import.meta.url): string {
+  return resolve(dirname(fileURLToPath(metaUrl)), '..');
+}
+
 export function formatBytes(n: number): string {
   if (n < 1000) return `${n} B`;
   if (n < 1_000_000) return `${(n / 1000).toFixed(1)} kB`;
@@ -404,7 +408,7 @@ a proxy, not a device. Run these on each real device and fill the report's matri
   page never depends on the worker to work online).`;
 
 async function main(): Promise<void> {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const root = resolveProjectRoot(import.meta.url);
   console.log('== ARA Games offline spike: automated measurements ==\n');
   const { failures, rows, notes } = await run(root);
   console.log(renderTable(rows));

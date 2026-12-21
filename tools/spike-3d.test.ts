@@ -161,6 +161,21 @@ describe('spike-3d', () => {
     }
   });
 
+  it('resolves house root when projectRoot is already the ARA_ORG root', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-self-'));
+    try {
+      const orgDir = join(tmp, 'ARA_ORG');
+      const gamesDir = join(orgDir, 'ara-games');
+      mkdirSync(gamesDir, { recursive: true });
+      writeFileSync(join(gamesDir, 'package.json'), JSON.stringify({ name: 'ara-games' }));
+
+      const result = resolveHouseRoot(orgDir);
+      expect(result).toBe(orgDir);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('falls back to parent dir when no ARA_ORG root found in realistic worktree layout', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-fallback-'));
     try {
