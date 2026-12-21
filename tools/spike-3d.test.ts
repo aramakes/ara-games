@@ -2,10 +2,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { auditProject, formatAuditTable, type ProjectAudit } from './three-audit.js';
-import { renderSpikeTable, formatDelta, resolveProjectRoot, type SpikeMeasurement } from './spike-3d.js';
+import { renderSpikeTable, formatDelta, resolveProjectRoot, resolveHouseRoot, type SpikeMeasurement } from './spike-3d.js';
 import { createScene, createTSLMaterial, measure } from '../spike/3d-scene.js';
 import { existsSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 describe('three-audit', () => {
@@ -123,6 +123,34 @@ describe('spike-3d', () => {
     const root = resolveProjectRoot(spikeScriptUrl);
     expect(existsSync(join(root, 'package.json'))).toBe(true);
     expect(existsSync(join(root, 'spike', '3d-scene.ts'))).toBe(true);
+  });
+
+  it('resolves house root by walking up to find ARA_ORG with ara-games subdir', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-test-'));
+    try {
+      const orgDir = join(tmp, 'ARA_ORG');
+      const gamesDir = join(orgDir, 'ara-games');
+      mkdirSync(gamesDir, { recursive: true });
+      writeFileSync(join(gamesDir, 'package.json'), JSON.stringify({ name: 'ara-games' }));
+
+      const worktreeDir = join(orgDir, '_worktrees', 'ara-games', 'my-branch');
+      mkdirSync(worktreeDir, { recursive: true });
+
+      const result = resolveHouseRoot(worktreeDir);
+      expect(result).toBe(orgDir);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to parent dir when no ARA_ORG root found', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-fallback-'));
+    try {
+      const result = resolveHouseRoot(tmp);
+      expect(result).toBe(resolve(tmp, '..'));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 

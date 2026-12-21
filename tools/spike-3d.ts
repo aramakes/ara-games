@@ -3,7 +3,7 @@
 // It audits house projects, measures the 3D scene on WebGPU and WebGL2 paths, and reports the results.
 // Device measurements are pending owner measurement (this script runs headless).
 import { spawnSync } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { auditHouse, formatAuditTable } from './three-audit.ts';
@@ -31,6 +31,23 @@ export function resolveProjectRoot(metaUrl: string = import.meta.url): string {
   return resolve(dirname(fileURLToPath(metaUrl)), '..');
 }
 
+export function resolveHouseRoot(projectRoot: string): string {
+  const candidates = [
+    resolve(projectRoot, '../..'),
+    resolve(projectRoot, '../../..'),
+    resolve(projectRoot, '../../../..'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(candidate, 'ara-games/package.json'), 'utf-8'));
+      if (pkg.name === 'ara-games') return candidate;
+    } catch {
+      // Not the ARA_ORG root, try next candidate
+    }
+  }
+  return resolve(projectRoot, '..');
+}
+
 export function formatDelta(webgpu: number, webgl2: number): string {
   const delta = webgpu - webgl2;
   const pct = (delta / webgl2) * 100;
@@ -48,7 +65,8 @@ async function run(root: string): Promise<{ failures: string[]; rows: SpikeMeasu
 
   // Audit house projects
   console.log('== Auditing house projects ==');
-  const audits = auditHouse(join(root, '..'));
+  const houseRoot = resolveHouseRoot(root);
+  const audits = auditHouse(houseRoot);
   console.log(formatAuditTable(audits));
   rows.push({
     metric: 'House projects with Three.js',
