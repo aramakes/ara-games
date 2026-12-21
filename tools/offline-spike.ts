@@ -22,7 +22,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, resolve, sep } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // ---------------------------------------------------------------------------
@@ -404,7 +404,7 @@ a proxy, not a device. Run these on each real device and fill the report's matri
   page never depends on the worker to work online).`;
 
 async function main(): Promise<void> {
-  const root = resolve(fileURLToPath(import.meta.url), '../..');
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   console.log('== ARA Games offline spike: automated measurements ==\n');
   const { failures, rows, notes } = await run(root);
   console.log(renderTable(rows));

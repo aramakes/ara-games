@@ -143,11 +143,32 @@ describe('spike-3d', () => {
     }
   });
 
-  it('falls back to parent dir when no ARA_ORG root found', () => {
+  it('resolves house root even with deeper nesting beyond fixed ancestor depths', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-deep-'));
+    try {
+      const orgDir = join(tmp, 'ARA_ORG');
+      const gamesDir = join(orgDir, 'ara-games');
+      mkdirSync(gamesDir, { recursive: true });
+      writeFileSync(join(gamesDir, 'package.json'), JSON.stringify({ name: 'ara-games' }));
+
+      const worktreeDir = join(orgDir, 'a', 'b', 'c', 'd', 'e', 'f', 'my-branch');
+      mkdirSync(worktreeDir, { recursive: true });
+
+      const result = resolveHouseRoot(worktreeDir);
+      expect(result).toBe(orgDir);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to parent dir when no ARA_ORG root found in realistic worktree layout', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-fallback-'));
     try {
-      const result = resolveHouseRoot(tmp);
-      expect(result).toBe(resolve(tmp, '..'));
+      const worktreeDir = join(tmp, '_worktrees', 'ara-games', 'my-branch');
+      mkdirSync(worktreeDir, { recursive: true });
+
+      const result = resolveHouseRoot(worktreeDir);
+      expect(result).toBe(resolve(worktreeDir, '..'));
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

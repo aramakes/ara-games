@@ -32,18 +32,17 @@ export function resolveProjectRoot(metaUrl: string = import.meta.url): string {
 }
 
 export function resolveHouseRoot(projectRoot: string): string {
-  const candidates = [
-    resolve(projectRoot, '../..'),
-    resolve(projectRoot, '../../..'),
-    resolve(projectRoot, '../../../..'),
-  ];
-  for (const candidate of candidates) {
+  let current = resolve(projectRoot);
+  while (true) {
+    const parent = dirname(current);
+    if (parent === current) break;
     try {
-      const pkg = JSON.parse(readFileSync(join(candidate, 'ara-games/package.json'), 'utf-8'));
-      if (pkg.name === 'ara-games') return candidate;
+      const pkg = JSON.parse(readFileSync(join(parent, 'ara-games/package.json'), 'utf-8'));
+      if (pkg.name === 'ara-games') return parent;
     } catch {
-      // Not the ARA_ORG root, try next candidate
+      // Not the ARA_ORG root, keep walking up
     }
+    current = parent;
   }
   return resolve(projectRoot, '..');
 }
