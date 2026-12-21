@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GameCard } from '../schemas/game.ts';
+import type { GameCard, GameStatus } from '../schemas/game.ts';
 import {
   HUB_URL,
   buildLlmsTxt,
@@ -73,6 +74,17 @@ describe('validateRobotsTxt', () => {
     const problems = validateRobotsTxt(`User-agent: *\nSitemap: ${HUB_URL}sitemap.xml\n`);
     expect(problems.some((p) => p.message.includes('Allow'))).toBe(true);
   });
+
+  it('accepts harmless whitespace, CRLF, and directive casing changes', () => {
+    const robots = `user-agent:  *  \r\nallow:  /  \r\nsitemap:   ${HUB_URL}sitemap.xml  \r\n`;
+    expect(validateRobotsTxt(robots)).toEqual([]);
+  });
+
+  it('ignores commented-out directives and rejects suffix-only sitemap matches', () => {
+    const robots = `# User-agent: *\n# Allow: /\nSitemap: ${HUB_URL}sitemap.xml.bak\n`;
+    const problems = validateRobotsTxt(robots);
+    expect(problems).toHaveLength(3);
+  });
 });
 
 describe('validateSitemapXml', () => {
@@ -118,6 +130,19 @@ describe('validateSitemapXml', () => {
     );
     const problems = validateSitemapXml(xml, SAMPLE_GAMES);
     expect(problems.some((p) => p.message.includes('urlset'))).toBe(true);
+  });
+
+  it('accepts harmless XML formatting changes (single quotes, attribute order, whitespace)', () => {
+    const xml = `<?xml  encoding='utf-8'  version='1.0' ?>\n<urlset\n  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"\n  xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'\n>\n  <url><loc>  ${HUB_URL}  </loc></url>\n  <url><loc>\n    https://aramakes.github.io/particle-sandbox/\n  </loc></url>\n</urlset>\n`;
+    expect(validateSitemapXml(xml, SAMPLE_GAMES)).toEqual([]);
+  });
+
+  it('ignores commented-out non-playable URLs in sitemap.xml', () => {
+    const xml = buildSitemapXml(SAMPLE_GAMES).replace(
+      '</urlset>',
+      '  <!-- <url><loc>https://aramakes.github.io/shape-shot/</loc></url> -->\n</urlset>',
+    );
+    expect(validateSitemapXml(xml, SAMPLE_GAMES)).toEqual([]);
   });
 });
 
@@ -192,6 +217,52 @@ describe('validateLlmsTxt', () => {
     const problems = validateLlmsTxt(llms, SAMPLE_GAMES);
     expect(problems.some((p) => p.message.includes('RSS feed'))).toBe(true);
   });
+
+  it('fails when hub URL line is removed even if sub-URLs still contain the prefix', () => {
+    const llms = buildLlmsTxt(SAMPLE_GAMES).replace(`- Hub: ${HUB_URL}\n`, '');
+    const problems = validateLlmsTxt(llms, SAMPLE_GAMES);
+    expect(problems.some((p) => p.message.includes('hub URL'))).toBe(true);
+  });
+
+  it('accepts harmless whitespace and casing variations in llms.txt entries', () => {
+    const llms = buildLlmsTxt(SAMPLE_GAMES)
+      .replace('# ARA Games', '#   ARA   Games  ')
+      .replace('[Particle Sandbox](https://aramakes.github.io/particle-sandbox/)', '[ Particle  Sandbox ]( https://aramakes.github.io/particle-sandbox/ )')
+      .replace('Shape Shot: Tap the glowing shapes before they fade away. (Coming soon)', 'Shape Shot:   Tap the glowing shapes before they fade away.  (coming  soon)');
+    expect(validateLlmsTxt(llms, SAMPLE_GAMES)).toEqual([]);
+  });
+
+  it('does not require coming-soon entries for other non-playable statuses like archived or retired', () => {
+    const games: GameCard[] = [
+      ...SAMPLE_GAMES,
+      {
+        id: 'old_game',
+        name: 'Old Game',
+        tagline: 'Retired puzzle prototype.',
+        url: 'https://aramakes.github.io/old-game/',
+        icon: 'old-game.svg',
+        status: 'archived' as GameStatus,
+        accent: '#888888',
+      },
+      {
+        id: 'legacy_game',
+        name: 'Legacy Game',
+        tagline: 'No longer maintained.',
+        url: 'https://aramakes.github.io/legacy-game/',
+        icon: 'legacy-game.svg',
+        status: 'retired' as GameStatus,
+        accent: '#666666',
+      },
+    ];
+    expect(validateLlmsTxt(buildLlmsTxt(games), games)).toEqual([]);
+
+    const withArchivedNote = `${buildLlmsTxt(games)}\n- Old Game: Retired puzzle prototype. (Archived)\n`;
+    expect(validateLlmsTxt(withArchivedNote, games)).toEqual([]);
+
+    const leaked = buildLlmsTxt(games) + '\nhttps://aramakes.github.io/old-game/?ref=1\n';
+    const problems = validateLlmsTxt(leaked, games);
+    expect(problems.some((p) => p.message.includes('Should NOT include') && p.message.includes('Old Game'))).toBe(true);
+  });
 });
 
 describe('validateIndexHtml', () => {
@@ -248,18 +319,77 @@ describe('validateIndexHtml', () => {
     const problems = validateIndexHtml(html);
     expect(problems.some((p) => p.message.includes('RSS'))).toBe(true);
   });
+
+  it('accepts harmless HTML formatting changes (attribute order, quotes, whitespace, casing)', () => {
+    const html = `<!doctype html>
+<html>
+  <head>
+    <LINK
+      href='${HUB_URL}'
+      rel="canonical"
+    >
+    <link href='feed.xml' title='ARA Games' type='APPLICATION/RSS+XML; charset=utf-8' rel='alternate feed'/>
+    <META content='${HUB_URL}' property='og:url'>
+    <!--   SEO_JSONLD   -->
+  </head>
+  <body>
+    <main class="hub" id=grid>
+    </main>
+  </body>
+</html>`;
+    expect(validateIndexHtml(html)).toEqual([]);
+  });
+
+  it('ignores tags inside HTML comments, script, and style blocks', () => {
+    const html = `<!doctype html>
+<html>
+  <head>
+    <!-- <link rel="canonical" href="${HUB_URL}" /> -->
+    <!-- <meta property="og:url" content="${HUB_URL}" /> -->
+    <style>/* <link rel="alternate" type="application/rss+xml" href="feed.xml" /> */</style>
+    <script>const x = '<main id="grid"></main>';</script>
+  </head>
+  <body></body>
+</html>`;
+    const problems = validateIndexHtml(html);
+    expect(problems).toHaveLength(5);
+  });
 });
 
 describe('validateSeoSync', () => {
-  it('passes when all generated files are in sync', () => {
-    const result = validateSeoSync(SAMPLE_GAMES);
+  it('passes when generated files and real index.html are in sync', () => {
+    const realGames = JSON.parse(
+      readFileSync(new URL('../public/games.json', import.meta.url), 'utf8'),
+    ) as GameCard[];
+    const result = validateSeoSync(realGames);
     expect(result.ok).toBe(true);
     expect(result.problems).toEqual([]);
   });
 
-  it('returns problems when games list is empty', () => {
+  it('returns ok when games list is empty and real index.html is valid', () => {
     const result = validateSeoSync([]);
     expect(result.ok).toBe(true);
     expect(result.problems).toEqual([]);
+  });
+
+  it('catches index.html drift in validateSeoSync', () => {
+    const result = validateSeoSync(SAMPLE_GAMES, {
+      indexHtml: '<!doctype html><html><head></head><body><main></main></body></html>',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems.some((p) => p.file === 'index.html' && p.message.includes('canonical'))).toBe(true);
+    expect(result.problems.some((p) => p.file === 'index.html' && p.message.includes('SEO_JSONLD'))).toBe(true);
+  });
+
+  it('catches drift when explicit robots, sitemap, or llms contents are provided', () => {
+    const result = validateSeoSync(SAMPLE_GAMES, {
+      robotsTxt: 'User-agent: *\nAllow: /\n',
+      sitemapXml: '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
+      llmsTxt: '# ARA Games\n',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems.some((p) => p.file === 'robots.txt')).toBe(true);
+    expect(result.problems.some((p) => p.file === 'sitemap.xml')).toBe(true);
+    expect(result.problems.some((p) => p.file === 'llms.txt')).toBe(true);
   });
 });

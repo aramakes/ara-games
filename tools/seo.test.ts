@@ -167,6 +167,20 @@ describe('injectSeoIntoHtml', () => {
     expect(out).toContain('<main id="grid">\n<a class="card"');
     expect(out).toContain(`data-cf-beacon='{"token": "${CLOUDFLARE_BEACON_TOKEN}"}'`);
   });
+
+  it('handles formatted placeholder comments and main tags without dropping attributes or corrupting $ tokens', () => {
+    const template = `<html><head><!--  SEO_JSONLD  --></head><body><main class='hub' id='grid'>\n</main></body></html>`;
+    const dollarGames: GameCard[] = [
+      {
+        ...SAMPLE_GAMES[0],
+        tagline: 'Win $& coins fast.',
+      },
+    ];
+    const out = injectSeoIntoHtml(template, dollarGames);
+    expect(out).toContain('Win $& coins fast.');
+    expect(out).not.toContain('SEO_JSONLD');
+    expect(out).toContain(`<main class='hub' id='grid'>\n<a class="card"`);
+  });
 });
 
 describe('extractYouTubeId', () => {
@@ -199,5 +213,17 @@ describe('buildLlmsFullTxt', () => {
     expect(full).toContain('No personal data, no cookies, and no cross-site tracking');
     expect(full).toContain(`${HUB_URL}feed.xml`);
     expect(INDEXNOW_KEY).toMatch(/^[a-f0-9]{32}$/);
+  });
+
+  it('does not list archived/retired games as coming soon', () => {
+    const archived = {
+      ...SAMPLE_GAMES[2],
+      id: 'old_game',
+      name: 'Old Game',
+      status: 'archived' as unknown as GameCard['status'],
+    };
+    const full = buildLlmsFullTxt([...SAMPLE_GAMES, archived]);
+    expect(full).not.toContain('Old Game');
+    expect(buildLlmsTxt([...SAMPLE_GAMES, archived])).not.toContain('Old Game');
   });
 });

@@ -211,9 +211,13 @@ export function buildSitemapXml(games: GameCard[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
 
+export function isComingSoon(g: GameCard): boolean {
+  return !isPlayable(g, false) && (g.status === 'live' || g.status === 'soon');
+}
+
 export function buildLlmsTxt(games: GameCard[]): string {
   const live = games.filter((g) => isPlayable(g, false));
-  const soon = games.filter((g) => !isPlayable(g, false));
+  const soon = games.filter((g) => isComingSoon(g));
 
   const liveLines = live.map((g) => {
     const videoPart = g.video ? ` (Video: ${g.video})` : '';
@@ -254,7 +258,7 @@ export function buildLlmsTxt(games: GameCard[]): string {
 
 export function buildLlmsFullTxt(games: GameCard[]): string {
   const live = games.filter((g) => isPlayable(g, false));
-  const soon = games.filter((g) => !isPlayable(g, false));
+  const soon = games.filter((g) => isComingSoon(g));
 
   const liveSections = live.map((g) => {
     const lines = [
@@ -341,7 +345,10 @@ export function injectSeoIntoHtml(html: string, games: GameCard[]): string {
   const jsonLdScript = `<script type="application/ld+json">\n${buildJsonLd(games).replace(/</g, '\\u003c')}\n</script>`;
   const cardsHtml = renderStaticCards(games);
   return html
-    .replace('<!-- SEO_JSONLD -->', jsonLdScript)
-    .replace('<main id="grid"></main>', `<main id="grid">\n${cardsHtml}\n</main>`)
-    .replace('</body>', `  ${CLOUDFLARE_BEACON_SCRIPT}\n  </body>`);
+    .replace(/<!--\s*SEO_JSONLD\s*-->/, () => jsonLdScript)
+    .replace(
+      /(<main\b[^>]*\bid=(?:"grid"|'grid'|grid)(?=[\s>/])[^>]*>)\s*(<\/main>)/i,
+      (_, open: string, close: string) => `${open}\n${cardsHtml}\n${close}`,
+    )
+    .replace(/<\/body>/i, () => `  ${CLOUDFLARE_BEACON_SCRIPT}\n  </body>`);
 }
