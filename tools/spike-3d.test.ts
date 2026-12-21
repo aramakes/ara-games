@@ -143,7 +143,7 @@ describe('spike-3d', () => {
     }
   });
 
-  it('resolves house root even with deeper nesting beyond fixed ancestor depths', () => {
+  it('resolves house root in a deeply nested slashed-branch worktree layout', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-deep-'));
     try {
       const orgDir = join(tmp, 'ARA_ORG');
@@ -151,8 +151,10 @@ describe('spike-3d', () => {
       mkdirSync(gamesDir, { recursive: true });
       writeFileSync(join(gamesDir, 'package.json'), JSON.stringify({ name: 'ara-games' }));
 
-      const worktreeDir = join(orgDir, 'a', 'b', 'c', 'd', 'e', 'f', 'my-branch');
+      // Realistic worktree path with slashed branch nested 5 levels below ARA_ORG
+      const worktreeDir = join(orgDir, '_worktrees', 'ara-games', 'hq', 'aramakes-hub', 'spike-3d');
       mkdirSync(worktreeDir, { recursive: true });
+      writeFileSync(join(worktreeDir, 'package.json'), JSON.stringify({ name: 'ara-games' }));
 
       const result = resolveHouseRoot(worktreeDir);
       expect(result).toBe(orgDir);
@@ -176,14 +178,17 @@ describe('spike-3d', () => {
     }
   });
 
-  it('falls back to parent dir when no ARA_ORG root found in realistic worktree layout', () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-fallback-'));
+  it('throws loudly when no ARA_ORG root is found in a detached worktree layout', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ara-house-root-missing-'));
     try {
-      const worktreeDir = join(tmp, '_worktrees', 'ara-games', 'my-branch');
+      // Mirrors ~/.t3/worktrees/ara-games/<branch> where ARA_ORG is not an ancestor
+      const worktreeDir = join(tmp, '.t3', 'worktrees', 'ara-games', 'hq-aramakes-hub-rlqog');
       mkdirSync(worktreeDir, { recursive: true });
+      writeFileSync(join(worktreeDir, 'package.json'), JSON.stringify({ name: 'ara-games' }));
 
-      const result = resolveHouseRoot(worktreeDir);
-      expect(result).toBe(resolve(worktreeDir, '..'));
+      expect(() => resolveHouseRoot(worktreeDir)).toThrow(
+        `Could not locate ARA_ORG house root from "${resolve(worktreeDir)}"`
+      );
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

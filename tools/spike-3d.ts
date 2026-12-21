@@ -32,11 +32,12 @@ export function resolveProjectRoot(metaUrl: string = import.meta.url): string {
 }
 
 export function resolveHouseRoot(projectRoot: string): string {
-  let current = resolve(projectRoot);
+  const start = resolve(projectRoot);
+  let current = start;
   while (true) {
     try {
       const pkg = JSON.parse(readFileSync(join(current, 'ara-games/package.json'), 'utf-8'));
-      if (pkg.name === 'ara-games') return current;
+      if (pkg && typeof pkg === 'object' && pkg.name === 'ara-games') return current;
     } catch {
       // Not the ARA_ORG root, keep walking up
     }
@@ -44,7 +45,9 @@ export function resolveHouseRoot(projectRoot: string): string {
     if (parent === current) break;
     current = parent;
   }
-  return resolve(projectRoot, '..');
+  throw new Error(
+    `Could not locate ARA_ORG house root from "${start}": no ancestor contains ara-games/package.json with name "ara-games".`
+  );
 }
 
 export function formatDelta(webgpu: number, webgl2: number): string {
