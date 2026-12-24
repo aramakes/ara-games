@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
 import type { GameCard } from './schemas/game.ts';
 import { autoCaptureGame, type AutoCaptureRequest } from './tools/capture.ts';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
+import { gatherTakesReadiness, type TakesReadiness } from './tools/takes.ts';
 import {
   INDEXNOW_KEY,
   buildLlmsFullTxt,
@@ -146,6 +147,24 @@ const studioChecklist = (): Plugin => ({
       cached.result
         .then((r) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(r)); })
         .catch((e) => { cached = undefined; res.statusCode = 500; res.end(String(e)); });
+    });
+  },
+});
+
+// The takes readiness dashboard: which games have voice-recording takes files, what format they are, and what is
+// still missing before a video can be assembled (tools/takes.ts → schemas/takes.ts). Reads only. This PC only.
+const studioTakes = (): Plugin => ({
+  name: 'studio-takes',
+  apply: 'serve',
+  configureServer(server) {
+    let cached: { at: number; result: TakesReadiness } | undefined;
+    server.middlewares.use('/__studio/takes', (req, res) => {
+      if (!THIS_PC.includes(req.socket.remoteAddress ?? '')) { res.statusCode = 403; res.end('this PC only'); return; }
+      const fresh = new URL(req.url ?? '/', 'http://localhost').searchParams.has('fresh');
+      if (fresh || !cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), result: gatherTakesReadiness(server.config.root) };
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(JSON.stringify(cached.result));
     });
   },
 });
@@ -342,6 +361,6 @@ const araGamesSeo = (): Plugin => {
 
 export default defineConfig({
   base: './',
-  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist(), studioFlow(), araGamesSeo()],
+  plugins: [clearOldServiceWorker(), studioVideos(), studioYouTube(), studioChecklist(), studioTakes(), studioFlow(), araGamesSeo()],
   test: { include: ['schemas/**/*.test.ts', 'kit/**/*.test.ts', 'tools/**/*.test.ts'] },
 });
