@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
 import type { GameCard } from './schemas/game.ts';
 import { autoCaptureGame, type AutoCaptureRequest } from './tools/capture.ts';
 import { gatherChecklist, type ChecklistResult } from './tools/checklist.ts';
-import { gatherTakesReadiness, type TakesReadiness } from './tools/takes.ts';
+import { createTakesMiddleware } from './tools/takes.ts';
 import {
   INDEXNOW_KEY,
   buildLlmsFullTxt,
@@ -157,15 +157,10 @@ const studioTakes = (): Plugin => ({
   name: 'studio-takes',
   apply: 'serve',
   configureServer(server) {
-    let cached: { at: number; result: TakesReadiness } | undefined;
-    server.middlewares.use('/__studio/takes', (req, res) => {
-      if (!THIS_PC.includes(req.socket.remoteAddress ?? '')) { res.statusCode = 403; res.end('this PC only'); return; }
-      const fresh = new URL(req.url ?? '/', 'http://localhost').searchParams.has('fresh');
-      if (fresh || !cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), result: gatherTakesReadiness(server.config.root) };
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Cache-Control', 'no-store');
-      res.end(JSON.stringify(cached.result));
+    const handler = createTakesMiddleware(server.config.root, {
+      isLocal: (addr) => THIS_PC.includes(addr ?? ''),
     });
+    server.middlewares.use('/__studio/takes', handler);
   },
 });
 

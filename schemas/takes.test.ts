@@ -110,6 +110,72 @@ describe('buildTakesReadiness', () => {
     expect(araWorld.missing.some((m) => m.includes('no audio'))).toBe(true);
   });
 
+  it('does not emit contradictory missing messages when a later episode-takes file is ready', () => {
+    const emptyEpisode: TakesFileFacts = {
+      ...episodeFacts,
+      path: 'studio/recordings/takes/ara-world-part1-takes.json',
+      lines: [],
+      audioCount: 0,
+    };
+    const readyEpisode: TakesFileFacts = {
+      ...episodeFacts,
+      path: 'studio/recordings/takes/ara-world-part2-takes.json',
+    };
+    const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [emptyEpisode, readyEpisode]);
+    const araWorld = r.games.find((g) => g.id === 'ara_world')!;
+    expect(araWorld.files).toHaveLength(2);
+    expect(araWorld.hasEpisodeTakes).toBe(true);
+    expect(araWorld.readyForAssembly).toBe(true);
+    expect(araWorld.missing).toEqual([]);
+  });
+
+  it('does not report missing lines when one episode-takes file has lines and another is empty', () => {
+    const emptyNoLines: TakesFileFacts = {
+      ...episodeFacts,
+      path: 'studio/recordings/takes/ara-world-empty-takes.json',
+      lines: [],
+      audioCount: 0,
+    };
+    const linesNoAudio: TakesFileFacts = {
+      ...episodeFacts,
+      path: 'studio/recordings/takes/ara-world-draft-takes.json',
+      audioCount: 0,
+      lines: episodeFacts.lines.map((l) => ({ ...l, hasAudio: false })),
+    };
+    const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [emptyNoLines, linesNoAudio]);
+    const araWorld = r.games.find((g) => g.id === 'ara_world')!;
+    expect(araWorld.readyForAssembly).toBe(false);
+    expect(araWorld.missing).toEqual(['episode-takes has no audio']);
+  });
+
+  it('reports when lines and audio are split across different episode-takes files', () => {
+    const linesOnly: TakesFileFacts = {
+      ...episodeFacts,
+      path: 'studio/recordings/takes/ara-world-lines-takes.json',
+      audioCount: 0,
+      lines: episodeFacts.lines.map((l) => ({ ...l, hasAudio: false })),
+    };
+    const audioNoLines: TakesFileFacts = {
+      ...episodeFacts,
+      path: 'studio/recordings/takes/ara-world-audio-takes.json',
+      audioCount: 1,
+      lines: [],
+    };
+    const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [linesOnly, audioNoLines]);
+    const araWorld = r.games.find((g) => g.id === 'ara_world')!;
+    expect(araWorld.readyForAssembly).toBe(false);
+    expect(araWorld.missing).toEqual(['No single episode-takes file has both lines and audio']);
+  });
+
+  it('marks a game with both quick-takes and ready episode-takes as ready with no missing items', () => {
+    const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [quickFacts, episodeFacts]);
+    const araWorld = r.games.find((g) => g.id === 'ara_world')!;
+    expect(araWorld.hasQuickTakes).toBe(true);
+    expect(araWorld.hasEpisodeTakes).toBe(true);
+    expect(araWorld.readyForAssembly).toBe(true);
+    expect(araWorld.missing).toEqual([]);
+  });
+
   it('adds a row for takes files whose ep is not in games.json', () => {
     const orphan = { ...quickFacts, ep: 'unknown_game' };
     const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [orphan]);
@@ -117,6 +183,41 @@ describe('buildTakesReadiness', () => {
     expect(row).toBeDefined();
     expect(row.name).toBe('unknown game');
     expect(row.missing).toContain('Not in public/games.json');
+    expect(row.missing.some((m) => m.includes('quick-takes only'))).toBe(true);
+  });
+
+  it('applies multi-file readiness rules consistently to orphan games', () => {
+    const emptyOrphan: TakesFileFacts = {
+      ...episodeFacts,
+      ep: 'unknown_ep',
+      path: 'studio/recordings/takes/unknown-ep-1-takes.json',
+      lines: [],
+      audioCount: 0,
+    };
+    const readyOrphan: TakesFileFacts = {
+      ...episodeFacts,
+      ep: 'unknown_ep',
+      path: 'studio/recordings/takes/unknown-ep-2-takes.json',
+    };
+    const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [emptyOrphan, readyOrphan]);
+    const row = r.games.find((g) => g.id === 'unknown_ep')!;
+    expect(row.readyForAssembly).toBe(true);
+    expect(row.missing).toEqual(['Not in public/games.json']);
+  });
+
+  it('reports unrecognised takes formats', () => {
+    const unknown: TakesFileFacts = {
+      path: 'studio/recordings/takes/ara-world-takes.json',
+      format: 'unknown',
+      ep: 'ara_world',
+      part: null,
+      lines: [],
+      audioCount: 0,
+      textCount: 0,
+    };
+    const r = buildTakesReadiness('2026-12-24T00:00:00Z', games, [unknown]);
+    const araWorld = r.games.find((g) => g.id === 'ara_world')!;
+    expect(araWorld.missing).toEqual(['No recognised takes format']);
   });
 
   it('passes through problems', () => {

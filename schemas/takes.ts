@@ -43,7 +43,7 @@ export type TakesGameReadiness = {
   files: TakesFileFacts[]; // every takes file found for this game
   hasQuickTakes: boolean;
   hasEpisodeTakes: boolean;
-  readyForAssembly: boolean; // true only when an episode-takes file with verdicts/score/lines is present
+  readyForAssembly: boolean; // true only when an episode-takes file has lines with audio
   missing: string[]; // human-readable gaps
 };
 
@@ -99,6 +99,42 @@ export function parseTakesFile(path: string, data: unknown): TakesFileFacts | nu
   return { path, format, ep, part, recorded, lines, audioCount, textCount };
 }
 
+/** Summarize readiness across all takes files for a single game or orphan episode slug. */
+function summarizeGameReadiness(
+  id: string,
+  name: string,
+  gameFiles: TakesFileFacts[],
+  prefixMissing: string[] = [],
+): TakesGameReadiness {
+  const episodeFiles = gameFiles.filter((f) => f.format === 'episode-takes');
+  const hasQuickTakes = gameFiles.some((f) => f.format === 'quick-takes');
+  const hasEpisodeTakes = episodeFiles.length > 0;
+  // Ready when at least one episode-takes file has both lines and audio.
+  const readyForAssembly = episodeFiles.some((f) => f.lines.length > 0 && f.audioCount > 0);
+  const missing: string[] = [...prefixMissing];
+  if (!gameFiles.length) missing.push('No takes file yet');
+  else {
+    if (!hasQuickTakes && !hasEpisodeTakes) missing.push('No recognised takes format');
+    if (hasQuickTakes && !hasEpisodeTakes) missing.push('quick-takes only — needs conversion to episode-takes for the assembler');
+    if (hasEpisodeTakes && !readyForAssembly) {
+      const hasAudio = episodeFiles.some((f) => f.audioCount > 0);
+      const hasLines = episodeFiles.some((f) => f.lines.length > 0);
+      if (!hasAudio) missing.push('episode-takes has no audio');
+      if (!hasLines) missing.push('episode-takes has no lines');
+      if (hasAudio && hasLines) missing.push('No single episode-takes file has both lines and audio');
+    }
+  }
+  return {
+    id,
+    name,
+    files: gameFiles,
+    hasQuickTakes,
+    hasEpisodeTakes,
+    readyForAssembly,
+    missing,
+  };
+}
+
 /** Turn the gathered facts into the per-game readiness list the studio column draws. */
 export function buildTakesReadiness(
   asOf: string,
@@ -113,52 +149,15 @@ export function buildTakesReadiness(
     byEp.set(f.ep, list);
   }
 
-  const out: TakesGameReadiness[] = games.map((g) => {
-    const gameFiles = byEp.get(g.id) ?? [];
-    const hasQuickTakes = gameFiles.some((f) => f.format === 'quick-takes');
-    const hasEpisodeTakes = gameFiles.some((f) => f.format === 'episode-takes');
-    const readyForAssembly = gameFiles.some((f) => {
-      if (f.format !== 'episode-takes') return false;
-      // episode-takes is ready when it has lines with audio and the file declares verdicts/score
-      return f.lines.length > 0 && f.audioCount > 0;
-    });
-    const missing: string[] = [];
-    if (!gameFiles.length) missing.push('No takes file yet');
-    else {
-      if (!hasQuickTakes && !hasEpisodeTakes) missing.push('No recognised takes format');
-      if (hasQuickTakes && !hasEpisodeTakes) missing.push('quick-takes only — needs conversion to episode-takes for the assembler');
-      if (hasEpisodeTakes) {
-        const et = gameFiles.find((f) => f.format === 'episode-takes')!;
-        if (!et.audioCount) missing.push('episode-takes has no audio');
-        if (!et.lines.length) missing.push('episode-takes has no lines');
-      }
-    }
-    return {
-      id: g.id,
-      name: g.name,
-      files: gameFiles,
-      hasQuickTakes,
-      hasEpisodeTakes,
-      readyForAssembly,
-      missing,
-    };
-  });
+  const out: TakesGameReadiness[] = games.map((g) =>
+    summarizeGameReadiness(g.id, g.name, byEp.get(g.id) ?? []),
+  );
 
   // Any takes file whose ep is not in games.json gets its own row so nothing is silently hidden.
   const knownIds = new Set(games.map((g) => g.id));
   for (const [ep, epFiles] of byEp) {
     if (knownIds.has(ep)) continue;
-    const hasQuickTakes = epFiles.some((f) => f.format === 'quick-takes');
-    const hasEpisodeTakes = epFiles.some((f) => f.format === 'episode-takes');
-    out.push({
-      id: ep,
-      name: ep.replace(/_/g, ' '),
-      files: epFiles,
-      hasQuickTakes,
-      hasEpisodeTakes,
-      readyForAssembly: hasEpisodeTakes && epFiles.some((f) => f.format === 'episode-takes' && f.audioCount > 0 && f.lines.length > 0),
-      missing: ['Not in public/games.json'],
-    });
+    out.push(summarizeGameReadiness(ep, ep.replace(/_/g, ' '), epFiles, ['Not in public/games.json']));
   }
 
   return { asOf, problems, games: out };
