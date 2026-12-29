@@ -1,4 +1,7 @@
 // The hub: one card per registry entry, plus the shared player's coins/plays on top.
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
 import { isPlayable, type GameCard } from '../schemas/game.ts';
 import { bannerLinks, linksErrors, type HubLinks } from '../schemas/links.ts';
 import { getPlayer } from '../kit/profile.ts';

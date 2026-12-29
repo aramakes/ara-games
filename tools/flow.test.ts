@@ -95,7 +95,7 @@ describe('shot storage', () => {
 describe('listFlowModels', () => {
   it('marks brain available and google unavailable without leaking secrets', () => {
     const root = makeTempRoot();
-    const models = listFlowModels(root, { LLM_URL: 'http://100.119.49.62:8080/v1', LLM_API_KEY: 'secret-brain-key' });
+    const models = listFlowModels(root, { LLM_URL: 'http://127.0.0.1:8080/v1', LLM_API_KEY: 'secret-brain-key' });
 
     const brain = models.find((m) => m.id === 'brain');
     const google = models.find((m) => m.id.startsWith('google:'));
@@ -147,10 +147,10 @@ describe('draftFlowPrompt', () => {
         modelId: 'brain',
       },
       fakeFetch,
-      { LLM_URL: 'http://100.119.49.62:8080/v1', LLM_MODEL: 'qwen4' },
+      { LLM_URL: 'http://127.0.0.1:8080/v1', LLM_MODEL: 'qwen4' },
     );
 
-    expect(capturedUrl).toBe('http://100.119.49.62:8080/v1/chat/completions');
+    expect(capturedUrl).toBe('http://127.0.0.1:8080/v1/chat/completions');
     expect(result.provider).toBe('brain');
     expect(result.draft.title).toBe('Drift Spark');
     expect(result.prompt).toContain('Low-angle chase cam.');
