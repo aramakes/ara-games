@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameCard } from '../schemas/game.ts';
 import {
   CLOUDFLARE_BEACON_TOKEN,
+  FAQ_ITEMS,
   HUB_URL,
   INDEXNOW_KEY,
   buildJsonLd,
@@ -152,8 +153,11 @@ describe('buildLlmsTxt', () => {
     expect(llms).toContain('ARA World: Walk around a town, dress up and feed pets. (Coming soon)');
     expect(llms).not.toContain('https://aramakes.github.io/ara-world/');
     expect(llms).not.toContain('https://aramakes.github.io/shape-shot/');
-    expect(llms).toContain('no ads, no in-app purchases, and no accounts');
-    expect(llms).toContain('No personal data, no cookies, and no cross-site tracking');
+    expect(llms).toContain('no ads, no in-app purchases, no accounts, and no advertising cookies');
+    expect(llms).toContain('Cloudflare Web Analytics');
+    expect(llms).toContain('cookie-free');
+    expect(llms).toContain('aggregate traffic and performance metrics');
+    expect(llms).not.toContain('No personal data, no cookies, and no cross-site tracking');
   });
 });
 
@@ -210,9 +214,19 @@ describe('buildLlmsFullTxt', () => {
     expect(full).toContain('# ARA Games — Full Reference');
     expect(full).toContain('### Particle Sandbox');
     expect(full).toContain('ARA Makes Video: https://youtu.be/w5TX0Nu4XVQ');
-    expect(full).toContain('No personal data, no cookies, and no cross-site tracking');
+    expect(full).toContain('Cloudflare Web Analytics');
+    expect(full).toContain('cookie-free');
+    expect(full).toContain('aggregate traffic and performance metrics');
+    expect(full).not.toContain('No personal data, no cookies, and no cross-site tracking');
     expect(full).toContain(`${HUB_URL}feed.xml`);
     expect(INDEXNOW_KEY).toMatch(/^[a-f0-9]{32}$/);
+  });
+
+  it('keeps FAQ_ITEMS aligned with Cloudflare Web Analytics disclosure', () => {
+    const safetyFaq = FAQ_ITEMS.find((item) => item.question.includes('safe for kids'));
+    expect(safetyFaq).toBeDefined();
+    expect(safetyFaq?.answer).toContain('Cloudflare Web Analytics');
+    expect(safetyFaq?.answer).not.toContain('no personal data collected');
   });
 
   it('does not list archived/retired games as coming soon', () => {

@@ -25,7 +25,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: 'Are ARA Games free and safe for kids?',
     answer:
-      'Yes. Every game is free to play with no ads, no in-app purchases, no accounts, no cookies, and no personal data collected.',
+      'Yes. Every game is free to play with no ads, no in-app purchases, no user accounts, and no advertising cookies. The games do not store personal information; the site uses cookie-free Cloudflare Web Analytics only for aggregate traffic metrics.',
   },
   {
     question: 'What devices do ARA Games work on?',
@@ -238,8 +238,8 @@ export function buildLlmsTxt(games: GameCard[]): string {
     ...(soonLines.length ? soonLines : ['- None right now.']),
     '',
     '## Safety & Privacy',
-    '- Free to play with no ads, no in-app purchases, and no accounts.',
-    '- No personal data, no cookies, and no cross-site tracking (only anonymous aggregate visit counts; "Ara" only; no full names, school, or home details).',
+    '- Free to play with no ads, no in-app purchases, no accounts, and no advertising cookies.',
+    '- Uses cookie-free Cloudflare Web Analytics for aggregate traffic and performance metrics; the games themselves do not store personal information, and Cloudflare Web Analytics is designed to measure aggregate metrics without cookies, browser fingerprinting, or cross-site user profiles ("Ara" only; no full names, school, or home details).',
     '',
     '## Technical Overview',
     '- Static web hub and games hosted on GitHub Pages (`aramakes.github.io`).',
@@ -292,7 +292,7 @@ export function buildLlmsFullTxt(games: GameCard[]): string {
     '## Safety, Privacy & Kid-Friendliness',
     '- 100% free to play: no ads, no in-app purchases, no paywalls.',
     '- Zero accounts or login walls: players start playing immediately.',
-    '- No personal data, no cookies, and no cross-site tracking (only anonymous aggregate visit counts; "Ara" only; no full names, school, or home details).',
+    '- Uses cookie-free Cloudflare Web Analytics for aggregate traffic and performance metrics; the games themselves do not store personal information, and Cloudflare Web Analytics is designed to measure aggregate metrics without cookies, browser fingerprinting, or cross-site user profiles ("Ara" only; no full names, school, or home details).',
     '',
     '## Technical Architecture',
     '- Hosted statically on GitHub Pages (`aramakes.github.io/ara-games/`).',
