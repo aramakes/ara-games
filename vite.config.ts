@@ -12,6 +12,8 @@ import {
   buildLlmsFullTxt,
   buildLlmsTxt,
   buildRobotsTxt,
+  buildRootLlmsTxt,
+  buildRootSitemapXml,
   buildRssFeed,
   buildSitemapXml,
   injectSeoIntoHtml,
@@ -350,6 +352,8 @@ const araGamesSeo = (): Plugin => {
       this.emitFile({ type: 'asset', fileName: 'llms-full.txt', source: buildLlmsFullTxt(games) });
       this.emitFile({ type: 'asset', fileName: 'feed.xml', source: buildRssFeed(games) });
       this.emitFile({ type: 'asset', fileName: `${INDEXNOW_KEY}.txt`, source: `${INDEXNOW_KEY}\n` });
+      this.emitFile({ type: 'asset', fileName: 'root-sitemap.xml', source: buildRootSitemapXml(games) });
+      this.emitFile({ type: 'asset', fileName: 'root-llms.txt', source: buildRootLlmsTxt(games) });
     },
   };
 };

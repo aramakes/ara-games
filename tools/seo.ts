@@ -1,6 +1,7 @@
 import { isPlayable, type GameCard } from '../schemas/game.ts';
 
 export const HUB_URL = 'https://aramakes.github.io/ara-games/';
+export const ROOT_URL = 'https://aramakes.github.io/';
 export const YOUTUBE_URL = 'https://www.youtube.com/@ARA_Makes';
 export const GITHUB_ORG_URL = 'https://github.com/aramakes';
 export const INDEXNOW_KEY = 'a4a9a3e51f0b4c8d9e2f7a1c6b3d8e50';
@@ -211,6 +212,13 @@ export function buildSitemapXml(games: GameCard[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
 
+export function buildRootSitemapXml(games: GameCard[]): string {
+  const live = games.filter((g) => g.status === 'live');
+  const urls = [ROOT_URL, HUB_URL, ...live.map((g) => g.url)];
+  const entries = urls.map((u) => `  <url>\n    <loc>${escapeHtml(u)}</loc>\n  </url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+}
+
 export function isComingSoon(g: GameCard): boolean {
   return !isPlayable(g, false) && (g.status === 'live' || g.status === 'soon');
 }
@@ -250,6 +258,44 @@ export function buildLlmsTxt(games: GameCard[]): string {
     `- Hub: ${HUB_URL}`,
     `- Full reference: ${HUB_URL}llms-full.txt`,
     `- RSS feed: ${HUB_URL}feed.xml`,
+    `- YouTube: ${YOUTUBE_URL}`,
+    `- GitHub: ${GITHUB_ORG_URL}`,
+    '',
+  ].join('\n');
+}
+
+export function buildRootLlmsTxt(games: GameCard[]): string {
+  const live = games.filter((g) => g.status === 'live');
+  const soon = games.filter((g) => g.status === 'soon');
+
+  const liveLines = live.map((g) => {
+    const videoPart = g.video ? ` (Video: ${g.video})` : '';
+    return `- [${g.name}](${g.url}): ${g.tagline} Genre: ${genreFor(g.id)}.${videoPart}`;
+  });
+
+  const soonLines = soon.map((g) => `- ${g.name}: ${g.tagline} (Coming soon)`);
+
+  return [
+    '# ARA Makes Games',
+    '',
+    `> Free, ad-free browser games for kids made from Ara's notebook ideas. No accounts, no downloads, and no in-app purchases.`,
+    '',
+    '## Live Games',
+    ...(liveLines.length ? liveLines : ['- No live games yet.']),
+    '',
+    '## Coming Soon',
+    ...(soonLines.length ? soonLines : ['- None right now.']),
+    '',
+    '## Safety & Privacy',
+    '- Free to play with no ads, no in-app purchases, no accounts, and no advertising cookies.',
+    '- Uses cookie-free Cloudflare Web Analytics for aggregate traffic and performance metrics; the games themselves do not store personal information.',
+    '',
+    '## Technical Overview',
+    '- Static web games hosted on GitHub Pages (`aramakes.github.io`).',
+    '- Shared coins and progress are stored locally in browser IndexedDB with zero backend.',
+    '',
+    '## Official Links',
+    `- Hub: ${HUB_URL}`,
     `- YouTube: ${YOUTUBE_URL}`,
     `- GitHub: ${GITHUB_ORG_URL}`,
     '',

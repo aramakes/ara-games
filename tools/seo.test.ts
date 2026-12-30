@@ -5,10 +5,13 @@ import {
   FAQ_ITEMS,
   HUB_URL,
   INDEXNOW_KEY,
+  ROOT_URL,
   buildJsonLd,
   buildLlmsFullTxt,
   buildLlmsTxt,
   buildRobotsTxt,
+  buildRootLlmsTxt,
+  buildRootSitemapXml,
   buildRssFeed,
   buildSitemapXml,
   extractYouTubeId,
@@ -205,6 +208,72 @@ describe('buildRssFeed', () => {
     expect(rss).toContain('<title>Early &amp; &lt;Safe&gt;</title>');
     expect(rss).not.toContain('ARA World');
     expect(rss).not.toContain('Shape Shot');
+  });
+});
+
+describe('buildRootSitemapXml', () => {
+  it('includes root URL, hub URL, and all live game URLs regardless of playability', () => {
+    const xml = buildRootSitemapXml(SAMPLE_GAMES);
+    expect(xml).toContain(`<loc>${ROOT_URL}</loc>`);
+    expect(xml).toContain(`<loc>${HUB_URL}</loc>`);
+    expect(xml).toContain('<loc>https://aramakes.github.io/particle-sandbox/</loc>');
+    expect(xml).toContain('<loc>https://aramakes.github.io/ara-world/</loc>');
+    expect(xml).toContain('<loc>https://aramakes.github.io/early-gem/</loc>');
+    expect(xml).not.toContain('https://aramakes.github.io/shape-shot/');
+  });
+
+  it('excludes non-live games (soon, archived, retired)', () => {
+    const games: GameCard[] = [
+      ...SAMPLE_GAMES,
+      {
+        id: 'old_game',
+        name: 'Old Game',
+        tagline: 'Retired puzzle prototype.',
+        url: 'https://aramakes.github.io/old-game/',
+        icon: 'old-game.svg',
+        status: 'archived' as GameCard['status'],
+        accent: '#888888',
+      },
+    ];
+    const xml = buildRootSitemapXml(games);
+    expect(xml).not.toContain('https://aramakes.github.io/old-game/');
+    expect(xml).not.toContain('https://aramakes.github.io/shape-shot/');
+  });
+});
+
+describe('buildRootLlmsTxt', () => {
+  it('lists all live games with links, including non-playable ones without videos', () => {
+    const llms = buildRootLlmsTxt(SAMPLE_GAMES);
+    expect(llms).toContain('# ARA Makes Games');
+    expect(llms).toContain('[Particle Sandbox](https://aramakes.github.io/particle-sandbox/)');
+    expect(llms).toContain('[ARA World](https://aramakes.github.io/ara-world/)');
+    expect(llms).toContain('[Early & <Safe>](https://aramakes.github.io/early-gem/)');
+    expect(llms).not.toContain('https://aramakes.github.io/shape-shot/');
+    expect(llms).toContain('Shape Shot: Tap the glowing shapes before they fade away. (Coming soon)');
+  });
+
+  it('includes safety and privacy section', () => {
+    const llms = buildRootLlmsTxt(SAMPLE_GAMES);
+    expect(llms).toContain('## Safety & Privacy');
+    expect(llms).toContain('no ads, no in-app purchases, no accounts');
+    expect(llms).toContain('Cloudflare Web Analytics');
+  });
+
+  it('excludes archived and retired games', () => {
+    const games: GameCard[] = [
+      ...SAMPLE_GAMES,
+      {
+        id: 'old_game',
+        name: 'Old Game',
+        tagline: 'Retired puzzle prototype.',
+        url: 'https://aramakes.github.io/old-game/',
+        icon: 'old-game.svg',
+        status: 'archived' as GameCard['status'],
+        accent: '#888888',
+      },
+    ];
+    const llms = buildRootLlmsTxt(games);
+    expect(llms).not.toContain('Old Game');
   });
 });
 
