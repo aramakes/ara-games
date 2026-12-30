@@ -156,11 +156,11 @@ describe('buildLlmsTxt', () => {
     expect(llms).toContain('ARA World: Walk around a town, dress up and feed pets. (Coming soon)');
     expect(llms).not.toContain('https://aramakes.github.io/ara-world/');
     expect(llms).not.toContain('https://aramakes.github.io/shape-shot/');
-    expect(llms).toContain('no ads, no in-app purchases, no accounts, and no advertising cookies');
+    expect(llms).toContain('no ads, no in-app purchases, no accounts, no cookies, no cross-site tracking, and no personal data collected');
     expect(llms).toContain('Cloudflare Web Analytics');
     expect(llms).toContain('cookie-free');
-    expect(llms).toContain('aggregate traffic and performance metrics');
-    expect(llms).not.toContain('No personal data, no cookies, and no cross-site tracking');
+    expect(llms).toContain('static.cloudflareinsights.com');
+    expect(llms).toContain('Third-party analytics');
   });
 });
 
@@ -255,8 +255,10 @@ describe('buildRootLlmsTxt', () => {
   it('includes safety and privacy section', () => {
     const llms = buildRootLlmsTxt(SAMPLE_GAMES);
     expect(llms).toContain('## Safety & Privacy');
-    expect(llms).toContain('no ads, no in-app purchases, no accounts');
+    expect(llms).toContain('no ads, no in-app purchases, no accounts, no cookies, no cross-site tracking, and no personal data collected');
     expect(llms).toContain('Cloudflare Web Analytics');
+    expect(llms).toContain('static.cloudflareinsights.com');
+    expect(llms).toContain('Third-party analytics');
   });
 
   it('excludes archived and retired games', () => {
@@ -285,8 +287,9 @@ describe('buildLlmsFullTxt', () => {
     expect(full).toContain('ARA Makes Video: https://youtu.be/w5TX0Nu4XVQ');
     expect(full).toContain('Cloudflare Web Analytics');
     expect(full).toContain('cookie-free');
-    expect(full).toContain('aggregate traffic and performance metrics');
-    expect(full).not.toContain('No personal data, no cookies, and no cross-site tracking');
+    expect(full).toContain('static.cloudflareinsights.com');
+    expect(full).toContain('Third-party analytics');
+    expect(full).toContain('no ads, no in-app purchases, no accounts, no cookies, no cross-site tracking, and no personal data collected');
     expect(full).toContain(`${HUB_URL}feed.xml`);
     expect(INDEXNOW_KEY).toMatch(/^[a-f0-9]{32}$/);
   });
@@ -295,7 +298,9 @@ describe('buildLlmsFullTxt', () => {
     const safetyFaq = FAQ_ITEMS.find((item) => item.question.includes('safe for kids'));
     expect(safetyFaq).toBeDefined();
     expect(safetyFaq?.answer).toContain('Cloudflare Web Analytics');
-    expect(safetyFaq?.answer).not.toContain('no personal data collected');
+    expect(safetyFaq?.answer).toContain('static.cloudflareinsights.com');
+    expect(safetyFaq?.answer).toContain('third-party');
+    expect(safetyFaq?.answer).toContain('no cookies');
   });
 
   it('does not list archived/retired games as coming soon', () => {
